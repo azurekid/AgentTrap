@@ -157,6 +157,11 @@
                 <p id="paste-help" class="field-hint">Inspected as <code>SKILL.md</code>, up to 256 KiB of UTF-8 text. Include frontmatter to identify the skill by name. This is a single-file snapshot; referenced files are not fetched. Content is never executed.</p>
               </div>
 
+              <label class="switch">
+                <input id="threat-intel" type="checkbox" checked>
+                <span class="switch-track" aria-hidden="true"></span>
+                <span>Check URLs against abuse.ch URLhaus <small>When configured by the operator · sends public URLs and unlisted host names found in the files to abuse.ch, never file contents, private addresses or credential-bearing URLs</small></span>
+              </label>
               <p class="field-hint">Signed skill package? Upload the whole folder, including <code>skill.oms.sig</code>. NVIDIA-style OMS verification requires operator-configured publisher certificates. Pasted content alone is unsigned. GitHub directory URLs such as <code>/tree/main/skills</code> restrict the scan to that directory.</p>
               <p class="field-hint"><strong>Automatic high-risk fingerprint tracking and retention.</strong> Only snapshots with HIGH or CRITICAL findings publish fingerprints, self-declared frontmatter names, redacted finding excerpts and assessment summaries indefinitely, including pasted content, private repositories and uploads. Clean, LOW-only and MEDIUM-only snapshots are not centrally registered. Names and excerpts can disclose private code or identifiers; detected-secret redaction is not a guarantee of confidentiality. Source paths, repository URLs and full originals are not separate public fields. High-risk originals are retained privately for 30 days. Access tokens are never retained. Only submit material you can publish.</p>
               <div class="scan-actions">

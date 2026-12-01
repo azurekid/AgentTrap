@@ -22,7 +22,8 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from scan_agents_md import SEV
+import threat_intel
+from scan_agents_md import DEFAULT_ALLOW, SEV
 from web import navigation, publications, sources as research
 from web.archive import Archive, ArchiveError
 from web.atlas import DATA as ATLAS_DATA, annotate
@@ -432,9 +433,34 @@ def scan_documents(documents: list[dict[str, str]]) -> list[dict]:
     return output["files"]
 
 
+def apply_threat_intel(files: list[dict], documents: list[dict[str, str]], enabled: bool) -> dict:
+    """Look up URLs from the inspected files with abuse.ch URLhaus and add any listings as findings.
+
+    Runs here, not in the isolated scan worker, which never makes network calls. Lookup failures
+    never fail the scan: they are reported in the returned summary and the coverage checks.
+    """
+    if not enabled:
+        return threat_intel.summary("disabled", "URL reputation lookup was turned off for this scan.")
+    client = threat_intel.client_from_env()
+    if client is None:
+        return threat_intel.summary("not_configured", "No URLhaus Auth-Key is configured on this server.")
+    inspected = {file["path"] for file in files}
+    targets = [doc for doc in documents if doc["path"] in inspected
+               and PurePosixPath(doc["path"]).name != "skill.oms.sig"]
+    hits, summary = threat_intel.inspect(targets, DEFAULT_ALLOW, client, threat_intel.excluded_hosts())
+    for file in files:
+        if new := hits.get(file["path"]):
+            # The worker masks every snippet of a file with a detected secret; keep that policy.
+            threat_intel.merge(file["findings"], new,
+                               redact_all=any(f["rule"].startswith("SECRET-") for f in file["findings"]),
+                               redaction="[REDACTED: file contains potential credential]")
+    return summary
+
+
 def make_report(documents: list[dict[str, str]], source: str, skipped: list[str], commit: str | None,
                 archive: Archive, scan_options: dict | None = None) -> dict:
     files = scan_documents(documents)
+    intel = apply_threat_intel(files, documents, (scan_options or {}).get("threat_intel", True))
     skipped = [*skipped, *[
         f"{file['path']} (structured MCP inspection incomplete)"
         for file in files if file.get("mcp", {}).get("status") == "incomplete"
@@ -452,7 +478,7 @@ def make_report(documents: list[dict[str, str]], source: str, skipped: list[str]
     elif not files:
         verdict = "NO TARGET FILES"
     status = "partial" if skipped else ("complete" if files else "no_targets")
-    evaluation, provenance = evaluate(files, documents, status)
+    evaluation, provenance = evaluate(files, documents, status, intel)
     artifacts = identify(files, documents, provenance["detector_sha256"], bool(skipped), scan_options or {})
     for artifact in artifacts:
         skill_path = "SKILL.md" if artifact["root"] == "." else artifact["root"] + "/SKILL.md"
@@ -475,6 +501,7 @@ def make_report(documents: list[dict[str, str]], source: str, skipped: list[str]
                     "severities": {s: counts[s] for s in reversed(SEV)},
                     "verdict": verdict},
         "atlas": atlas,
+        "threat_intel": intel,
         "disclaimer": "Static heuristics, not a safety certification. False positives and missed threats are possible. "
                       "Secret values are not validated with providers. Revoke and rotate real exposed credentials.",
     }
@@ -546,7 +573,7 @@ def unique_statistics(request: Request):
 @app.post("/api/scan/files")
 async def scan_uploads(request: Request):
     try:
-        async with request.form(max_files=MAX_FILES, max_fields=4, max_part_size=MAX_FILE) as form:
+        async with request.form(max_files=MAX_FILES, max_fields=5, max_part_size=MAX_FILE) as form:
             workflows_value = form.get("include_workflows", "false")
             if workflows_value not in ("true", "false"):
                 raise ScanInputError("Invalid workflow option.")
@@ -561,13 +588,16 @@ async def scan_uploads(request: Request):
             unique_value = form.get("uniqueness_consent", "true")
             if unique_value not in ("true", "false"):
                 raise ScanInputError("Invalid uniqueness consent option.")
+            intel_value = form.get("threat_intel", "true")
+            if intel_value not in ("true", "false"):
+                raise ScanInputError("Invalid URL reputation option.")
             documents, seen = [], set()
             roots = {str(PurePosixPath(safe_path(upload.filename or "")).parent)
                      for key, upload in form.multi_items() if key == "files" and isinstance(upload, UploadFile)
                      and PurePosixPath(upload.filename or "").name.lower() == "skill.md"}
             total = 0
             for key, upload in form.multi_items():
-                if key in ("include_workflows", "discover", "archive_consent", "uniqueness_consent"):
+                if key in ("include_workflows", "discover", "archive_consent", "uniqueness_consent", "threat_intel"):
                     continue
                 if key != "files" or not isinstance(upload, UploadFile):
                     raise ScanInputError("Use the files field for uploads.")
@@ -599,7 +629,7 @@ async def scan_uploads(request: Request):
     except ScanInputError as exc:
         raise HTTPException(422, str(exc)) from exc
     return await execute(documents, "File upload", [], None, request,
-                         scan_options={"include_workflows": workflows})
+                         scan_options={"include_workflows": workflows, "threat_intel": intel_value == "true"})
 
 
 class RepositoryRequest(BaseModel):
@@ -608,6 +638,7 @@ class RepositoryRequest(BaseModel):
     include_workflows: bool = False
     archive_consent: bool = True
     uniqueness_consent: bool = True
+    threat_intel: bool = True
     token: str | None = Field(default=None, max_length=256, repr=False)
 
 
@@ -622,4 +653,5 @@ async def scan_repository(payload: RepositoryRequest, request: Request):
     except httpx.HTTPError as exc:
         raise HTTPException(502, "The repository host is unavailable or timed out. Upload selected files or try later.") from exc
     return await execute(documents, payload.url.strip(), skipped, sha, request,
-                         scan_options={"include_workflows": payload.include_workflows})
+                         scan_options={"include_workflows": payload.include_workflows,
+                                       "threat_intel": payload.threat_intel})

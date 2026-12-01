@@ -62,7 +62,8 @@ def test_zero_is_not_a_safety_verdict():
     assert all(c["findings"] == 0 for c in evaluation["categories"])
     checks = {c["id"]: c["performed"] for c in evaluation["checks"]}
     assert checks == {"static": True, "secrets": True, "execution": False, "reputation": False, "publisher": False,
-                      "signatures": False, "dependencies": False, "mcp": False, "decoding": True}
+                      "signatures": False, "dependencies": False, "mcp": False, "decoding": True,
+                      "threat_intel": False}
 
 
 def test_manifest_is_order_independent_and_content_bound():

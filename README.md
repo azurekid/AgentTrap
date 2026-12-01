@@ -34,6 +34,8 @@ python -m uvicorn web.app:app --host 127.0.0.1 --port 8000 --workers 1 --no-prox
 ```
 
 Open http://127.0.0.1:8000. No frontend build, database, or API key is required.
+An optional abuse.ch key turns on URL reputation lookups (see
+[URL reputation](#url-reputation-abusech-urlhaus)): `export URLHAUS_AUTH_KEY=...` before starting.
 Uploads and repository contents are **never executed or rendered as Markdown**.
 Findings are text-only, and reports are downloadable as JSON.
 The responsive inspection workspace uses restrained motion for scan activity and
@@ -682,6 +684,43 @@ The same file lists a few official `installers` (exact URL prefixes, such as
 `https://sh.rustup.rs/`). `PIPE-TO-SHELL` is MEDIUM instead of CRITICAL only when every URL on
 the line starts with one of them. Keep that list short: it lowers a dropper signal.
 
+### URL reputation (abuse.ch URLhaus)
+
+When the operator sets `URLHAUS_AUTH_KEY` (a free key from the
+[abuse.ch Authentication Portal](https://auth.abuse.ch/)), each scan also looks up the URLs in
+the inspected files with the [URLhaus API](https://urlhaus-api.abuse.ch/). Without a key, or
+when the **Check URLs against abuse.ch URLhaus** switch is off (`threat_intel: false` in the
+API), nothing is sent and the coverage check says so. Two rules can result:
+
+| Rule | Severity | Meaning |
+|---|---|---|
+| `URLHAUS-URL` | CRITICAL if the URL is `online`, otherwise HIGH | The exact URL is a known malware distribution URL. |
+| `URLHAUS-HOST` | HIGH with online URLs or a Spamhaus DBL/SURBL listing, otherwise MEDIUM | The host has URLhaus history. |
+
+Findings carry `evidence_source: threat_intel` and a `threat_intel` object with the URLhaus
+status, tags, dates and reference link. They are scored, mapped to MITRE ATLAS/OWASP and
+exported like other findings. The report's `threat_intel` summary and the coverage check
+record what was looked up, what was not sent, and whether lookups were complete.
+
+**What is sent to abuse.ch:** the exact public `http(s)` URL without its `#fragment`, and the
+host name of hosts that are **not** on [allowlist.json](allowlist.json). Shared platforms such as
+`github.com` host listed URLs, so they get exact-URL lookups only. **Never sent:** file
+contents or paths; URLs with user info, credential-like query parameters (`token`, `key`,
+`sig`, SAS and presigned-URL fields) or detected secret patterns (their host may still be
+checked); private, loopback, link-local and reserved addresses; reserved documentation and
+internal names (`example.com`, `*.test`, `*.invalid`, `*.local`, `*.internal`, single-label
+hosts); the self-managed SCM hosts in `SCM_GITLAB_HOSTS`/`SCM_AZDO_HOSTS`; and hosts in
+`URLHAUS_EXCLUDE_HOSTS` (comma-separated, subdomains included). Private-repository scans are
+looked up too, under the same rules. Turn the switch off for URLs you must not disclose.
+
+Lookups run in the web process after the isolated scanner, which itself stays offline. At most
+100 URLs and 50 hosts per scan, 8 in parallel, 6 seconds per request and 20 seconds in total,
+with no environment proxy or redirects. Results are cached in memory for an hour. A URLhaus
+outage, rejected key or reached limit **does not** make the scan partial or unscored: the
+coverage check shows *blocked* or *partially checked* with the reason. A URL that is not
+listed is not proven safe. Listings change, so results describe the moment of the scan.
+Encoded URLs found only by the decoding pass are not looked up.
+
 ### Severity context
 
 Some rules depend on context, identically in both scanners:
@@ -694,6 +733,12 @@ Some rules depend on context, identically in both scanners:
   into an interpreter, dynamic evaluation, six or more hex escapes in a row, or encoded PowerShell.
 - `UNTRUSTED-LOCATION` applies to local scans only; uploaded and repository paths are names,
   not disk locations.
+- `REMOTE-MODEL-CODE` (`trust_remote_code=True`, `--trust-remote-code`) is MEDIUM when the
+  line negates it ("never set `trust_remote_code=True`"). `UNPINNED-MODEL` is LOW and only
+  matches a literal `org/name` repository id without `revision` on the same line, so a
+  multi-line call that pins on another line can still be reported.
+- `TUNNEL-OAST` covers form-capture endpoints used by credential phishing pages
+  (`formspree.io/f/…`, `api.emailjs.com`, `submit-form.com/…`), not mentions of the services.
 
 [tests/benign/skills](tests/benign/skills) holds lookalikes that must stay below HIGH, and
 [tests/test_false_positives.py](tests/test_false_positives.py) pairs each relaxation with the
@@ -803,6 +848,15 @@ python3 scan_agents_md.py --include-workflows --fail-on HIGH /tmp/agentlens-fixt
 pwsh -NoProfile -File Scan-AgentsMd.ps1 -Path /tmp/agentlens-fixtures/tests/repo -Json
 ```
 
+Add `--urlhaus` to the Python CLI to look up URLs with abuse.ch URLhaus as well (needs
+`URLHAUS_AUTH_KEY`; same sending rules as the web service, with `--allow` domains also skipping
+host lookups). Without it, both scanners make no network calls. `Scan-AgentsMd.ps1` has no
+URLhaus option.
+
+```bash
+URLHAUS_AUTH_KEY=... python3 scan_agents_md.py --urlhaus path/to/skills
+```
+
 Exit code 1 means findings meet the configured threshold. Discovery and existing
 research-derived rules are preserved; embedded-secret detection is additive.
 
@@ -854,4 +908,6 @@ Infrastructure as code is in [infra/](infra/): a Bicep template for Linux App Se
 (B1, Python 3.14), a private keyless Storage account with the 30-day lifecycle rule,
 managed-identity RBAC and Log Analytics, plus `infra/deploy.sh` and a GitHub Actions
 workflow using OIDC. See [Azure deployment](docs/azure-deployment.md). Nothing is
-provisioned until you run the script.
+provisioned until you run the script. To enable URLhaus lookups, export `URLHAUS_AUTH_KEY`
+before `infra/deploy.sh`; it is passed as a secure Bicep parameter. A provisioning run
+without it clears the app setting and turns lookups off. Code-only deploys keep it.

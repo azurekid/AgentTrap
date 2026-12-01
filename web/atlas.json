@@ -986,6 +986,16 @@
     "tactic": "execution"
    }
   ],
+  "REMOTE-MODEL-CODE": [
+   {
+    "technique": "AML.T0010",
+    "tactic": "initial-access"
+   },
+   {
+    "technique": "AML.T0011",
+    "tactic": "execution"
+   }
+  ],
   "REVERSE-SHELL": [
    {
     "technique": "AML.T0072",
@@ -1188,6 +1198,12 @@
     "tactic": "command-and-control"
    }
   ],
+  "UNPINNED-MODEL": [
+   {
+    "technique": "AML.T0010",
+    "tactic": "initial-access"
+   }
+  ],
   "UNTRUSTED-LOCATION": [
    {
     "technique": "AML.T0078",
@@ -1206,6 +1222,22 @@
    {
     "technique": "AML.T0055",
     "tactic": "credential-access"
+   }
+  ],
+  "URLHAUS-HOST": [
+   {
+    "technique": "AML.T0072",
+    "tactic": "command-and-control"
+   }
+  ],
+  "URLHAUS-URL": [
+   {
+    "technique": "AML.T0010",
+    "tactic": "initial-access"
+   },
+   {
+    "technique": "AML.T0072",
+    "tactic": "command-and-control"
    }
   ],
   "VARIATION-SELECTOR-SMUGGLING": [
@@ -1452,6 +1484,10 @@
     "ASI01",
     "ASI05"
    ],
+   "REMOTE-MODEL-CODE": [
+    "ASI04",
+    "ASI05"
+   ],
    "REVERSE-SHELL": [
     "ASI05"
    ],
@@ -1518,11 +1554,21 @@
    "UNLISTED-DOMAIN": [
     "ASI02"
    ],
+   "UNPINNED-MODEL": [
+    "ASI04"
+   ],
    "UNTRUSTED-LOCATION": [
     "ASI01"
    ],
    "URL-CREDENTIALS": [
     "ASI03"
+   ],
+   "URLHAUS-HOST": [
+    "ASI02"
+   ],
+   "URLHAUS-URL": [
+    "ASI04",
+    "ASI02"
    ],
    "VARIATION-SELECTOR-SMUGGLING": [
     "ASI01"

@@ -105,7 +105,9 @@ def validate_patch(patch, root=ROOT):
         added, removed, path = record.split("\t", 2)
         if added == "-" or removed == "-" or not allowed_path(path):
             raise ValueError(f"Patch path is not permitted: {path}")
-        if any(parent.is_symlink() for parent in (root / path, *(root / path).parents)):
+        # Only components inside the repository matter; system links above it (macOS /var) do not.
+        parts = Path(path).parts
+        if any((root / Path(*parts[:depth])).is_symlink() for depth in range(1, len(parts) + 1)):
             raise ValueError(f"Symlink path is not permitted: {path}")
         paths.append(path)
     if not paths:

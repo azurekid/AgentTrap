@@ -6,7 +6,8 @@
 #   infra/deploy.sh --code-only     # redeploy code to existing resources
 #
 # Environment: RESOURCE_GROUP (default rg-agentlens), LOCATION (default westeurope),
-#              AZURE_SUBSCRIPTION_ID (default: current az account).
+#              AZURE_SUBSCRIPTION_ID (default: current az account),
+#              URLHAUS_AUTH_KEY (optional abuse.ch key; a provisioning run without it turns lookups off).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -15,6 +16,10 @@ LOCATION="${LOCATION:-westeurope}"
 MODE="${1:-deploy}"
 TEMPLATE=infra/main.bicep
 PARAMETERS=infra/main.parameters.json
+# Secure parameter passed through a temporary file, not the command line (visible in process lists).
+SECRET_PARAMS="$(mktemp)"
+trap 'rm -f "$SECRET_PARAMS"' EXIT
+python3 -c 'import json, os, sys; json.dump({"urlhausAuthKey": {"value": os.environ.get("URLHAUS_AUTH_KEY", "")}}, sys.stdout)' > "$SECRET_PARAMS"
 
 az account show --output none 2>/dev/null || { echo "Run 'az login' first." >&2; exit 1; }
 if [ -n "${AZURE_SUBSCRIPTION_ID:-}" ]; then
@@ -27,7 +32,8 @@ case "$MODE" in
   --what-if)
     az group create --name "$RESOURCE_GROUP" --location "$LOCATION" --tags application=agentlens --output none
     az deployment group what-if --resource-group "$RESOURCE_GROUP" \
-      --template-file "$TEMPLATE" --parameters "@$PARAMETERS" --parameters location="$LOCATION"
+      --template-file "$TEMPLATE" --parameters "@$PARAMETERS" --parameters "@$SECRET_PARAMS" \
+      --parameters location="$LOCATION"
     exit 0
     ;;
   --code-only)
@@ -38,7 +44,8 @@ case "$MODE" in
     az group create --name "$RESOURCE_GROUP" --location "$LOCATION" --tags application=agentlens --output none
     DEPLOYMENT="agentlens-$(date -u +%Y%m%d%H%M%S)"
     az deployment group create --resource-group "$RESOURCE_GROUP" --name "$DEPLOYMENT" \
-      --template-file "$TEMPLATE" --parameters "@$PARAMETERS" --parameters location="$LOCATION" --output none
+      --template-file "$TEMPLATE" --parameters "@$PARAMETERS" --parameters "@$SECRET_PARAMS" \
+      --parameters location="$LOCATION" --output none
     APP_NAME="$(az deployment group show -g "$RESOURCE_GROUP" -n "$DEPLOYMENT" --query properties.outputs.webAppName.value -o tsv)"
     ;;
   *)

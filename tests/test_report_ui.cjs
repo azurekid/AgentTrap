@@ -49,8 +49,9 @@ function setupScanner(response = { ok: true }) {
   const ids = ["scan-form", "private-repo", "repo-token", "token-field", "repository",
     "upload-tab", "repo-tab", "paste-tab", "upload-panel", "repo-panel", "paste-panel",
     "files", "folder", "dropzone", "file-list", "file-selection-status", "skill-content", "error", "console",
-    "console-state", "scan-button", "progress", "workflows"];
+    "console-state", "scan-button", "progress", "workflows", "threat-intel"];
   const elements = Object.fromEntries(ids.map((id) => [id, new Element()]));
+  elements["threat-intel"].checked = true;
   const tabs = new Element();
   const requests = [];
   const saved = new Map();
@@ -91,6 +92,7 @@ test("paste submits exact skill text through upload pipeline and opens the store
   assert.equal(await file.text(), content);
   assert.equal(body.get("discover"), "false");
   assert.equal(body.get("include_workflows"), "false");
+  assert.equal(body.get("threat_intel"), "true");
   assert.equal(saved.get("agentlens:report"), '{"status":"complete"}');
   assert.deepEqual(destinations, ["/report"]);
   assert.equal(elements["skill-content"].disabled, false);

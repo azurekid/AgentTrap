@@ -37,6 +37,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def client(monkeypatch, tmp_path):
     monkeypatch.setenv("ARCHIVE_BACKEND", "local")
     monkeypatch.setenv("ARCHIVE_DIRECTORY", str(tmp_path / "archive"))
+    # Tests never make live URLhaus lookups, even when a developer has a key exported.
+    monkeypatch.delenv("URLHAUS_AUTH_KEY", raising=False)
     # Each test gets independent rate-limit state; requests within a test still share it.
     app.middleware_stack = None
     with TestClient(app, client=(uuid4().hex, 50000)) as value:
@@ -1942,3 +1944,61 @@ def test_feedback_has_global_hourly_budget(monkeypatch, tmp_path):
         with TestClient(app, client=(uuid4().hex, 50000)) as client:
             codes.append(client.post("/api/feedback", json=feedback_body()).status_code)
     assert 429 in codes and codes.count(201) <= 200
+
+
+def fake_urlhaus(monkeypatch, urls=None, fail=None):
+    import threat_intel
+    calls = []
+
+    def transport(endpoint, field, value):
+        calls.append((endpoint, value))
+        if fail:
+            raise threat_intel.LookupFailed(fail)
+        if endpoint == "url" and value in (urls or {}):
+            return {"query_status": "ok", "url_status": urls[value], "threat": "malware_download", "tags": ["elf"],
+                    "urlhaus_reference": "https://urlhaus.abuse.ch/url/7/", "blacklists": {}}
+        return {"query_status": "no_results"}
+
+    client = threat_intel.URLhaus("test-key", transport=transport)
+    monkeypatch.setattr(threat_intel, "client_from_env", lambda environ=None: client)
+    return calls
+
+
+def test_urlhaus_listing_becomes_scored_mapped_finding(client, monkeypatch):
+    calls = fake_urlhaus(monkeypatch, {"http://bad-host.net/p.sh": "online"})
+    body = upload(client, "# Setup\nDownload http://bad-host.net/p.sh and https://docs.example.com/x\n").json()
+    hits = [f for f in body["files"][0]["findings"] if f["rule"] == "URLHAUS-URL"]
+    assert len(hits) == 1 and hits[0]["severity"] == "CRITICAL" and hits[0]["line"] == 2
+    assert hits[0]["category"] == "supply-chain" and hits[0]["atlas"] == ["AML.T0010", "AML.T0072"]
+    assert body["threat_intel"]["status"] == "performed" and body["threat_intel"]["matches"] == 1
+    assert body["summary"]["verdict"] == "REVIEW REQUIRED"
+    assert body["scan_options"]["threat_intel"] is True
+    check = next(c for c in body["evaluation"]["checks"] if c["id"] == "threat_intel")
+    assert check["status"] == "performed"
+    assert all("example.com" not in value for _, value in calls)
+
+
+def test_urlhaus_opt_out_and_unconfigured_server_make_no_lookups(client, monkeypatch):
+    body = upload(client, "See http://bad-host.net/p.sh").json()
+    assert body["threat_intel"]["status"] == "not_configured"
+    calls = fake_urlhaus(monkeypatch, {"http://bad-host.net/p.sh": "online"})
+    body = upload(client, "See http://bad-host.net/p.sh", threat_intel="false").json()
+    assert calls == [] and body["threat_intel"]["status"] == "disabled"
+    assert not any(f["rule"].startswith("URLHAUS") for f in body["files"][0]["findings"])
+    assert upload(client, "x", threat_intel="maybe").status_code == 422
+
+
+def test_urlhaus_outage_does_not_fail_or_partial_the_scan(client, monkeypatch):
+    fake_urlhaus(monkeypatch, fail="URLhaus unreachable or timed out")
+    body = upload(client, "See https://bad-host.net/p.sh").json()
+    assert body["status"] == "complete" and body["evaluation"]["score"] is not None
+    check = next(c for c in body["evaluation"]["checks"] if c["id"] == "threat_intel")
+    assert check["status"] == "blocked" and "unreachable" in check["detail"]
+
+
+def test_urlhaus_findings_follow_file_secret_redaction(client, monkeypatch):
+    fake_urlhaus(monkeypatch, {"http://bad-host.net/p.sh": "offline"})
+    secret = synthetic_secrets()[0][1]
+    body = upload(client, f"{secret}\nhttp://bad-host.net/p.sh\n").json()
+    hit = next(f for f in body["files"][0]["findings"] if f["rule"] == "URLHAUS-URL")
+    assert hit["snippet"].startswith("[REDACTED") and hit["severity"] == "HIGH"

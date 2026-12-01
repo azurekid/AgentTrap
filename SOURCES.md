@@ -98,3 +98,21 @@ Added 2026-10-28 from a gap analysis of public agent-skill scanners. AgentLens r
 | 70 | SkillSpector skill-inspector (static plus semantic skill review; Apache-2.0) | NVIDIA | 2026 | https://github.com/NVIDIA/SkillSpector | tool |
 | 71 | Skills Security Audit (61 skill-threat patterns mapped to OWASP ASI) | agentnode-dev | 2026 | https://github.com/agentnode-dev/skills-security-audit | tool |
 | 72 | SkillVenom use cases (malicious skills that misuse legitimate agent tools) | azurekid | 2026 | https://github.com/azurekid/SkillVenom/tree/main/use-cases | research |
+
+## Threat intelligence
+
+Added 2026-12-01. Used by the optional URL reputation lookup (`threat_intel.py`), not by regex rules.
+
+| # | Title | Publisher/Author | Date | URL | Type |
+|---|---|---|---|---|---|
+| 73 | URLhaus API (malware distribution URL and host lookups) | abuse.ch | 2026 | https://urlhaus-api.abuse.ch/ | threat intelligence |
+
+## Model hub and form-capture incidents
+
+Added 2026-12-01 from the AgentLens news feed (agentlens.fyi/news).
+
+| # | Title | Publisher/Author | Date | URL | Type |
+|---|---|---|---|---|---|
+| 74 | Attackers use Hugging Face's AI to make phishing pages (credentials posted to Telegram, Discord, Formspree, EmailJS, submit-form.com) | Aikido Security | Nov 24, 2026 | https://www.aikido.dev/blog/hugging-face-phishing-pages | blog |
+| 75 | Researchers take over a popular model account on Hugging Face (Kokoro-82M) | BleepingComputer (Bill Toulas) | Nov 17, 2026 | https://www.bleepingcomputer.com/news/security/researchers-hijack-hugging-face-account-for-popular-kokoro-ai-model/ | news |
+| 76 | CVE-2026-139989: code execution through a malicious Hugging Face model chat template (languagemodels 1.0.0) | NVD | Nov 30, 2026 | https://nvd.nist.gov/vuln/detail/CVE-2026-139989 | advisory |

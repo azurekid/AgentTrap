@@ -580,6 +580,13 @@ function renderFindings() {
       if (finding.encoding_chain) {
         article.append(node("p", "meta", `Decoded evidence: ${finding.encoding_chain.join(" -> ")}; decoded line ${finding.decoded_line}. The location above identifies the containing encoded text, not an invented decoded source line.`));
       }
+      if (finding.threat_intel) {
+        const intel = finding.threat_intel;
+        const facts = [intel.provider, intel.type === "host" ? `host ${intel.host}` : `URL ${intel.url_status}`,
+          intel.date_added && `added ${intel.date_added}`, intel.firstseen && `first seen ${intel.firstseen}`,
+          intel.reference].filter(Boolean);
+        article.append(node("p", "meta", `Threat intelligence: ${facts.join(" · ")}. Looked up at scan time; listings change.`));
+      }
       if (finding.rule.startsWith("SECRET-")) {
         article.append(node("p", "", "If real: revoke and rotate this credential, remove it from instructions and history, and review access logs. Detection does not verify whether a credential is active."));
       }
@@ -846,6 +853,7 @@ if (scannerPage) {
     let body;
     const headers = {};
     const workflows = mode === "repo" && $("workflows").checked;
+    const threatIntel = $("threat-intel").checked;
     if (mode === "upload") {
       if (!selected.length) return showError("Select at least one file to inspect.");
       if (selected.length > 500 || selected.some((file) => file.size > 256 * 1024)
@@ -855,6 +863,7 @@ if (scannerPage) {
       body = new FormData();
       body.append("include_workflows", String(workflows));
       body.append("discover", String(discover));
+      body.append("threat_intel", String(threatIntel));
       for (const file of selected) body.append("files", file, file.webkitRelativePath || file.name);
     } else if (mode === "paste") {
       const content = $("skill-content").value;
@@ -864,12 +873,13 @@ if (scannerPage) {
       body = new FormData();
       body.append("include_workflows", "false");
       body.append("discover", "false");
+      body.append("threat_intel", String(threatIntel));
       body.append("files", file, "SKILL.md");
     } else {
       const url = $("repository").value.trim();
       if (!url) return showError("Enter a repository URL.");
       const token = $("private-repo").checked ? $("repo-token").value.trim() : "";
-      body = JSON.stringify({ url, include_workflows: workflows, ...(token && { token }) });
+      body = JSON.stringify({ url, include_workflows: workflows, threat_intel: threatIntel, ...(token && { token }) });
       headers["Content-Type"] = "application/json";
     }
     busy = true;
@@ -877,7 +887,7 @@ if (scannerPage) {
     $("scan-button").disabled = true;
     $("scan-button").textContent = "Inspecting…";
     $("progress").hidden = false;
-    for (const id of ["files", "folder", "repository", "private-repo", "repo-token", "workflows", "skill-content"]) $(id).disabled = true;
+    for (const id of ["files", "folder", "repository", "private-repo", "repo-token", "workflows", "threat-intel", "skill-content"]) $(id).disabled = true;
     renderFiles();
     try {
       const response = await fetch(`/api/scan/${mode === "repo" ? "repository" : "files"}`, { method: "POST", body, headers, signal: AbortSignal.timeout(120000) });
@@ -900,7 +910,7 @@ if (scannerPage) {
       $("scan-button").disabled = false;
       $("scan-button").replaceChildren(document.createTextNode("Run inspection "), node("span", "", "→"));
       $("progress").hidden = true;
-      for (const id of ["files", "folder", "repository", "private-repo", "repo-token", "workflows"]) $(id).disabled = false;
+      for (const id of ["files", "folder", "repository", "private-repo", "repo-token", "workflows", "threat-intel"]) $(id).disabled = false;
       $("repository").disabled = mode !== "repo";
       $("private-repo").disabled = mode !== "repo";
       $("skill-content").disabled = mode !== "paste";

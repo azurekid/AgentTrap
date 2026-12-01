@@ -6,3 +6,4 @@ __pycache__/
 .archive/
 .playwright-mcp/
 dist/
+.DS_Store

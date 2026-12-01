@@ -45,6 +45,13 @@ param gitlabHosts string = ''
 @description('Comma-separated Azure DevOps Server host names users may scan (empty = dev.azure.com only).')
 param azureDevOpsHosts string = ''
 
+@description('abuse.ch URLhaus Auth-Key for URL reputation lookups (empty = lookups off). Pass at deploy time; never commit it.')
+@secure()
+param urlhausAuthKey string = ''
+
+@description('Comma-separated host names never sent to URLhaus (internal domains). SCM hosts above are always excluded.')
+param urlhausExcludeHosts string = ''
+
 param tags object = {
   application: 'agentlens'
 }
@@ -206,6 +213,8 @@ resource site 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'SCAN_TIMEOUT_SECONDS', value: '60' }
         { name: 'SCM_GITLAB_HOSTS', value: gitlabHosts }
         { name: 'SCM_AZDO_HOSTS', value: azureDevOpsHosts }
+        { name: 'URLHAUS_AUTH_KEY', value: urlhausAuthKey }
+        { name: 'URLHAUS_EXCLUDE_HOSTS', value: urlhausExcludeHosts }
         { name: 'SCM_DO_BUILD_DURING_DEPLOYMENT', value: 'true' }
         { name: 'WEBSITES_PORT', value: '8000' }
         { name: 'PYTHONUNBUFFERED', value: '1' }

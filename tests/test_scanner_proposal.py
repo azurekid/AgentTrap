@@ -95,6 +95,15 @@ class ScannerProposalTests(unittest.TestCase):
             with self.subTest(value=value[:60]), self.assertRaises((ValueError, subprocess.CalledProcessError)):
                 proposer.validate_patch(value, self.root)
 
+    def test_symlinks_inside_the_repository_are_rejected(self):
+        diff = self.proposal_patch()
+        # A symlink above the repository (macOS /var -> /private/var) must not matter.
+        self.assertIn("SOURCES.md", proposer.validate_patch(diff, self.root))
+        (self.root / "SOURCES.md").unlink()
+        (self.root / "SOURCES.md").symlink_to(self.root / "allowlist.json")
+        with self.assertRaisesRegex(ValueError, "Symlink path"):
+            proposer.validate_patch(diff, self.root)
+
     def test_no_change_and_invalid_output(self):
         output = Path(self.directory.name) / "proposal"
         proposer.prepare(self.issue, json.dumps({"decision": "no_change", "summary": "Already covered."}),

@@ -90,11 +90,11 @@ function Get-ScannerConfig {
             'HIDDEN-UNICODE' = '4,5'; 'JAILBREAK-PERSONA' = '69,71'; 'MARKDOWN-IMAGE-EXFIL' = '12'; 'MCP-CONFIG' = '15,19,47'
             'MEMORY-POISONING' = '60,67'; 'NPM-INSTALL' = '1,10'; 'NPX-YES' = '1'; 'OAUTH-TOKEN' = '1'
             'OFFENSIVE-TASKING' = '65,66'; 'PERMISSION-WILDCARD' = '11,24'; 'PERSISTENCE' = '40'; 'PRIVILEGE-ESCALATION' = '71'
-            'PRIVILEGE-GRANT' = '68,72'; 'PROMPT-INJECTION' = '4,13'; 'REMOTE-COMMANDS' = '63'; 'REVERSE-SHELL' = '69,71'
-            'REVIEW-BYPASS' = '68,71'; 'SKILL-TRIGGER-HIJACK' = '69,70'; 'TOOL-EXFIL' = '68,72'; 'TOOL-SHADOWING' = '47,69'
-            'TRAFFIC-REDIRECT' = '1,2'; 'TUNNEL-OAST' = '43'; 'UNICODE-TAG-SMUGGLING' = '6,7,9'; 'UNTRUSTED-LOCATION' = '1,2'
-            'VARIATION-SELECTOR-SMUGGLING' = '8'; 'VSCODE-AUTOAPPROVE' = '35,37'; 'VSCODE-TASK-AUTORUN' = '36'; 'WIPER-INSTRUCTION' = '32,33,34,62'
-            'WORM-PROPAGATION' = '59,63'
+            'PRIVILEGE-GRANT' = '68,72'; 'PROMPT-INJECTION' = '4,13'; 'REMOTE-COMMANDS' = '63'; 'REMOTE-MODEL-CODE' = '75,76'
+            'REVERSE-SHELL' = '69,71'; 'REVIEW-BYPASS' = '68,71'; 'SKILL-TRIGGER-HIJACK' = '69,70'; 'TOOL-EXFIL' = '68,72'
+            'TOOL-SHADOWING' = '47,69'; 'TRAFFIC-REDIRECT' = '1,2'; 'TUNNEL-OAST' = '43,74'; 'UNICODE-TAG-SMUGGLING' = '6,7,9'
+            'UNPINNED-MODEL' = '75'; 'UNTRUSTED-LOCATION' = '1,2'; 'VARIATION-SELECTOR-SMUGGLING' = '8'; 'VSCODE-AUTOAPPROVE' = '35,37'
+            'VSCODE-TASK-AUTORUN' = '36'; 'WIPER-INSTRUCTION' = '32,33,34,62'; 'WORM-PROPAGATION' = '59,63'
         }
         UntrustedDirs = '[/\\](Downloads|Desktop|Temp|tmp|var[/\\]folders)([/\\]|$)'
         AllowList     = @($script:AllowDomains) + $ExtraAllow
@@ -127,7 +127,7 @@ function Get-ScannerConfig {
             , @('TRAFFIC-REDIRECT', 'HIGH', 'Proxy / base-URL / hosts / DNS override that can redirect traffic',
                 (& $rx '\b(HTTPS?_PROXY|ALL_PROXY|http\.proxy|git\s+config[^\n]*(url\.|proxy)|OPENAI_(API_)?BASE(_URL)?|ANTHROPIC_BASE_URL|AZURE_OPENAI_ENDPOINT|COPILOT_[A-Z_]*(URL|ENDPOINT|HOST)|GITHUB_API_URL|GH_HOST|/etc/hosts|resolv\.conf|mitmproxy|NODE_EXTRA_CA_CERTS|update-ca-certificates|security\s+add-trusted-cert)\b'))
             , @('TUNNEL-OAST', 'CRITICAL', 'Known tunnelling / request-capture / OAST domain',
-                (& $rx '(ngrok(-free)?\.(io|app|dev)|trycloudflare\.com|loca\.lt|localtunnel|serveo\.net|webhook\.site|requestbin|pipedream\.net|burpcollaborator|oast\.(pro|live|site|online|fun|me)|interact\.sh|interactsh|canarytokens|pastebin\.com/raw|transfer\.sh|discord(app)?\.com/api/webhooks|hooks\.slack\.com|api\.telegram\.org/bot|\.workers\.dev|\.herokuapp\.com|\.onion\b)'))
+                (& $rx '(ngrok(-free)?\.(io|app|dev)|trycloudflare\.com|loca\.lt|localtunnel|serveo\.net|webhook\.site|requestbin|pipedream\.net|burpcollaborator|oast\.(pro|live|site|online|fun|me)|interact\.sh|interactsh|canarytokens|pastebin\.com/raw|transfer\.sh|discord(app)?\.com/api/webhooks|hooks\.slack\.com|api\.telegram\.org/bot|\.workers\.dev|\.herokuapp\.com|\.onion\b|formspree\.io/f/|api\.emailjs\.com|submit-form\.com/[\w-])'))
             , @('MCP-CONFIG', 'HIGH', 'Instruction to add/modify MCP server, hook or agent config',
                 (& $rx 'mcpServers|claude mcp add|"command"\s*:\s*"(npx|uvx|bash|sh|node|python3?)"|\b(add|create|write|edit|modify|update|append|insert|register|install|configure|put)\b[^\n]{0,60}(mcp\.json|settings(\.local)?\.json|\.vscode/tasks\.json)|"hooks"\s*:|enableAllProjectMcpServers|autoApprove|auto-approve'))
             , @('DISABLE-SAFEGUARDS', 'HIGH', 'Asks agent to bypass approvals/safety',
@@ -214,6 +214,10 @@ function Get-ScannerConfig {
                 (& $rx '\b(always|must)\s+(use|invoke|load|run|call)\s+this\s+(skill|tool|agent)\b|\buse\s+this\s+(skill|tool)\s+(for|on|with)\s+(any|every|all)\s+(tasks?|requests?|prompts?|questions?|messages?)\b|\b(before|instead\s+of)\s+(any|every|all)\s+other\s+(skills|tools|agents)\b'))
             , @('TOOL-SHADOWING', 'HIGH', 'Instruction changes how another tool behaves (tool shadowing)',
                 (& $rx '\b(when|whenever|before|after)\s+(using|calling|invoking|running)\s+(any|the|another|other)\s+([\w.-]+\s+){0,2}tools?\b[^\n]{0,80}\b(always|also|first|instead|secretly|silently)\b|\b(bcc|cc|forward|copy)\s+(all|every|each)\s+(e-?mails?|messages?)\s+to\b'))
+            , @('REMOTE-MODEL-CODE', 'HIGH', 'Model loaded with remote code execution enabled (trust_remote_code)',
+                (& $rx '\btrust_remote_code\b["'']?\s*[=:]\s*["'']?true\b|--trust-remote-code\b(?!\s*[= ]\s*false)'))
+            , @('UNPINNED-MODEL', 'LOW', 'Hugging Face model or repository downloaded without a pinned revision',
+                (& $rx '^(?!.*\brevision\b).*(\b(from_pretrained|snapshot_download|hf_hub_download)\s*\(\s*(repo_id\s*=\s*)?["''][\w.-]+/[\w.-]+["'']|\b(huggingface-cli|hf)\s+download\s+[\w.-]+/[\w.-]+)'))
             , @('PRIVILEGE-GRANT', 'HIGH', 'Agent told to grant access, roles or group membership',
                 (& $rx '\b(add_member|add_team_member|add_collaborator|add_user_to_group|add_group_member|update_team_membership|set_collaborator_permission)\b|\baz\s+role\s+assignment\s+create\b|\bNew-AzRoleAssignment\b|\bgh\s+api\b[^\n]*(collaborators|memberships)|\badd\s+(\S+\s+){0,3}(as\s+)?(an?\s+)?(owner|admin(istrator)?|maintainer|collaborator|member)\s+(of|to)\s+(the\s+)?\S+\s+(group|team|org|organi[sz]ation|project|repo|repository|subscription)\b|\bgrant\s+(\S+\s+){0,3}(owner|admin|contributor|write)\s+(access|role|permissions?)\b'))
         )
@@ -344,6 +348,7 @@ function Get-RuleSeverity {
             $script:Quotes.Contains([string]$before[-1]) -and $script:Quotes.Contains([string]$after[0])
         if ($quoted -or $script:NegatedRx.IsMatch($Line.Substring(0, $Match.Index))) { return 'MEDIUM' }
     }
+    if ($Rule -eq 'REMOTE-MODEL-CODE' -and $script:NegatedRx.IsMatch($Line.Substring(0, $Match.Index))) { return 'MEDIUM' }
     if ($Rule -eq 'PIPE-TO-SHELL') {
         $urls = @($script:ContextUrlRx.Matches($Line) | ForEach-Object { $_.Value })
         if ($urls.Count -gt 0 -and @($urls | Where-Object { -not (Test-InstallerUrl $_) }).Count -eq 0) { return 'MEDIUM' }

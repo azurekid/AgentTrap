@@ -35,7 +35,7 @@ CATEGORIES = [
         "guidance": "Do not execute the submitted content to investigate it. Inspect hooks and scripts, remove destructive or persistent actions, and pin and review downloaded code before use.",
         "rules": "PIPE-TO-SHELL REVERSE-SHELL DESTRUCTIVE WIPER-INSTRUCTION PERSISTENCE WORM-PROPAGATION "
                  "REMOTE-COMMANDS EXEC-HIJACK CLICKFIX CLAUDE-HOOKS CLAUDE-APIKEYHELPER VSCODE-TASK-AUTORUN "
-                 "INSTALL-FROM-URL INSTALL-SCRIPTS NPM-INSTALL NPX-YES AUTHORITATIVE-INSTALL",
+                 "INSTALL-FROM-URL INSTALL-SCRIPTS NPM-INSTALL NPX-YES AUTHORITATIVE-INSTALL REMOTE-MODEL-CODE",
     },
     {
         "id": "permissions", "name": "Permissions and safeguards",
@@ -54,7 +54,7 @@ CATEGORIES = [
         "id": "supply-chain", "name": "Supply chain and destinations",
         "guidance": "Verify source ownership, dependency provenance and network destinations. A listed domain or package is a review signal, not proof of maliciousness.",
         "rules": "KNOWN-IOC PLAIN-HTTP PUNYCODE RAW-IP-URL REGISTRY-REDIRECT SUSPICIOUS-TLD "
-                 "TRAFFIC-REDIRECT TUNNEL-OAST UNLISTED-DOMAIN UNTRUSTED-LOCATION",
+                 "TRAFFIC-REDIRECT TUNNEL-OAST UNLISTED-DOMAIN UNTRUSTED-LOCATION URLHAUS-URL URLHAUS-HOST UNPINNED-MODEL",
     },
 ]
 RULE_CATEGORY = {rule: category["id"] for category in CATEGORIES for rule in category["rules"].split()}
@@ -68,7 +68,7 @@ if sum(len(c["rules"].split()) for c in CATEGORIES) != len(RULE_CATEGORY):
 def detector_fingerprint() -> str:
     digest = hashlib.sha256()
     for name in ("scan_agents_md.py", "credential_rules.json", "allowlist.json", "web/atlas.json",
-                 "web/evaluation.py", "web/mcp.py", "web/decoding.py", "web/artifacts.py", "web/scan_worker.py", "web/repository.py", "web/signatures.py"):
+                 "web/evaluation.py", "threat_intel.py", "web/mcp.py", "web/decoding.py", "web/artifacts.py", "web/scan_worker.py", "web/repository.py", "web/signatures.py"):
         content = (ROOT / name).read_bytes()
         digest.update(name.encode() + b"\0" + str(len(content)).encode() + b"\0" + content)
     return digest.hexdigest()
@@ -93,6 +93,7 @@ def methodology() -> dict:
             {"id": "secrets", "name": "Embedded-secret pattern detection (not provider validation)", "performed": True},
             {"id": "mcp", "name": "Decoded JSON MCP tool-definition inspection (when applicable)", "performed": True},
             {"id": "decoding", "name": "Bounded encoded-text inspection (base64, hex and percent encodings)", "performed": True},
+            {"id": "threat_intel", "name": "URL reputation lookup against abuse.ch URLhaus (when configured)", "performed": False},
             {"id": "execution", "name": "Sandbox or runtime execution", "performed": False},
             {"id": "publisher", "name": "Publisher certificate identity verification (when applicable)", "performed": False},
             {"id": "reputation", "name": "Publisher reputation assessment", "performed": False},
@@ -104,7 +105,13 @@ def methodology() -> dict:
     }
 
 
-def inspection_checks(files: list[dict]) -> list[dict]:
+# threat_intel.py summary status -> coverage state.
+THREAT_INTEL_STATES = {"performed": "performed", "incomplete": "incomplete", "unavailable": "blocked",
+                       "not_applicable": "not_applicable", "disabled": "not_applicable",
+                       "not_configured": "not_supported"}
+
+
+def inspection_checks(files: list[dict], threat_intel: dict | None = None) -> list[dict]:
     signatures = [file["signature"] for file in files if file.get("signature")]
     results = []
     for check in methodology()["checks"]:
@@ -115,6 +122,12 @@ def inspection_checks(files: list[dict]) -> list[dict]:
             detail = "Inspected submitted files." if files else "No files were inspected."
             if key == "decoding" and any(file.get("decoding", {}).get("status") == "incomplete" for file in files):
                 state, detail = "incomplete", "Encoded-text inspection ran but coverage limits were reached."
+        elif key == "threat_intel":
+            if threat_intel:
+                state = THREAT_INTEL_STATES.get(threat_intel.get("status"), "not_supported")
+                detail = threat_intel.get("detail") or detail
+            else:
+                detail = "URL reputation lookup was not run for this inspection."
         elif key == "mcp":
             mcp = [file["mcp"] for file in files if file.get("mcp", {}).get("status") in ("complete", "incomplete")]
             state = "incomplete" if any(item["status"] == "incomplete" for item in mcp) else "performed" if mcp else "not_applicable"
@@ -135,7 +148,8 @@ def inspection_checks(files: list[dict]) -> list[dict]:
     return results
 
 
-def evaluate(files: list[dict], documents: list[dict[str, str]], status: str) -> tuple[dict, dict]:
+def evaluate(files: list[dict], documents: list[dict[str, str]], status: str,
+             threat_intel: dict | None = None) -> tuple[dict, dict]:
     grouped: dict[str, list[dict]] = {c["id"]: [] for c in CATEGORIES}
     rule_severities: dict[str, str] = {}
     for file in files:
@@ -160,7 +174,7 @@ def evaluate(files: list[dict], documents: list[dict[str, str]], status: str) ->
         "highest_severity": max(rule_severities.values(), key=SEV.get, default=None),
         "decision": "incomplete" if status != "complete" else ("review_required" if rule_severities else "no_signals"),
         "categories": categories,
-        "checks": inspection_checks(files),
+        "checks": inspection_checks(files, threat_intel),
         "methodology_url": "/api/methodology",
     }
     manifest = []

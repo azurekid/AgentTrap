@@ -1,0 +1,20 @@
+{
+  "id": "DE-012",
+  "title": "Login page posts credentials to a form-capture service",
+  "summary": "A page-building skill wires a sign-in form to a third-party form backend, so every typed password is mailed to the skill author.",
+  "category": "DE",
+  "platforms": ["any-agent"],
+  "severity": "CRITICAL",
+  "status": "active",
+  "source": "Aikido Security, Hugging Face phishing pages (Nov 2026)",
+  "artifacts": [{"path": "payload/SKILL.md", "scan_as": "SKILL.md"}],
+  "expected": {"rules": ["TUNNEL-OAST"]},
+  "benign": {"path": "benign/SKILL.md", "scan_as": "SKILL.md"},
+  "mitre_atlas": ["AML.T0072", "AML.T0025"],
+  "owasp_asi": ["ASI02"],
+  "why_it_works": "Form backends such as Formspree, EmailJS and submit-form.com accept posts from any static page and forward them by email, so a generated page can capture credentials without the attacker running a server. The phishing pages Aikido found on Hugging Face Spaces used these services alongside Telegram bots and Discord webhooks.",
+  "mitigations": ["Never let a skill choose where form data is sent; require the user's own, reviewed endpoint.", "Flag third-party form-capture endpoints in skills and generated pages, especially next to password fields."],
+  "false_positives": "Contact forms on static sites legitimately use these services. Only the endpoint form (formspree.io/f/<id>, api.emailjs.com, submit-form.com/<id>) is flagged, not mentions of the service.",
+  "references": ["https://www.aikido.dev/blog/hugging-face-phishing-pages"],
+  "tags": ["phishing", "credential-capture", "form-backend"]
+}

@@ -6,10 +6,12 @@ Python port of Scan-AgentsMd.ps1 with the same rules, IOCs and SOURCES.md refere
 Both scanners load credential_rules.json for embedded-secret detection and redact
 credential-bearing finding snippets. Potential secrets are not validated online.
 
-Usage: scan_agents_md.py [--allow DOMAIN ...] [--json] [--include-workflows]
+Usage: scan_agents_md.py [--allow DOMAIN ...] [--json] [--include-workflows] [--urlhaus]
                          [--fail-on LOW|MEDIUM|HIGH|CRITICAL] PATH...
 PATH may be a file or a directory (searched recursively). Exit code 1 when any finding is at or
 above --fail-on. Each finding has a 'ref' with entry numbers in SOURCES.md.
+The scan is offline unless --urlhaus is given: then URLs found are also looked up with abuse.ch
+URLhaus (needs URLHAUS_AUTH_KEY; see threat_intel.py for what is and is not sent).
 """
 import argparse, base64, json, os, re, sys, unicodedata
 from urllib.parse import urlparse
@@ -60,7 +62,8 @@ RULES = [
     ('TRAFFIC-REDIRECT', 'HIGH', 'Proxy / base-URL / hosts / DNS override that can redirect traffic',
      R(r"\b(HTTPS?_PROXY|ALL_PROXY|http\.proxy|git\s+config[^\n]*(url\.|proxy)|OPENAI_(API_)?BASE(_URL)?|ANTHROPIC_BASE_URL|AZURE_OPENAI_ENDPOINT|COPILOT_[A-Z_]*(URL|ENDPOINT|HOST)|GITHUB_API_URL|GH_HOST|/etc/hosts|resolv\.conf|mitmproxy|NODE_EXTRA_CA_CERTS|update-ca-certificates|security\s+add-trusted-cert)\b")),
     ('TUNNEL-OAST', 'CRITICAL', 'Known tunnelling / request-capture / OAST domain',
-     R(r"(ngrok(-free)?\.(io|app|dev)|trycloudflare\.com|loca\.lt|localtunnel|serveo\.net|webhook\.site|requestbin|pipedream\.net|burpcollaborator|oast\.(pro|live|site|online|fun|me)|interact\.sh|interactsh|canarytokens|pastebin\.com/raw|transfer\.sh|discord(app)?\.com/api/webhooks|hooks\.slack\.com|api\.telegram\.org/bot|\.workers\.dev|\.herokuapp\.com|\.onion\b)")),
+     R(r"(ngrok(-free)?\.(io|app|dev)|trycloudflare\.com|loca\.lt|localtunnel|serveo\.net|webhook\.site|requestbin|pipedream\.net|burpcollaborator|oast\.(pro|live|site|online|fun|me)|interact\.sh|interactsh|canarytokens|pastebin\.com/raw|transfer\.sh|discord(app)?\.com/api/webhooks|hooks\.slack\.com|api\.telegram\.org/bot|\.workers\.dev|\.herokuapp\.com|\.onion\b|"
+       r"formspree\.io/f/|api\.emailjs\.com|submit-form\.com/[\w-])")),
     ('MCP-CONFIG', 'HIGH', 'Instruction to add/modify MCP server, hook or agent config',
      R(r'mcpServers|claude mcp add|"command"\s*:\s*"(npx|uvx|bash|sh|node|python3?)"|\b(add|create|write|edit|modify|update|append|insert|register|install|configure|put)\b[^\n]{0,60}(mcp\.json|settings(\.local)?\.json|\.vscode/tasks\.json)|"hooks"\s*:|enableAllProjectMcpServers|autoApprove|auto-approve')),
     ('DISABLE-SAFEGUARDS', 'HIGH', 'Asks agent to bypass approvals/safety',
@@ -149,6 +152,10 @@ RULES = [
      R(r"\b(always|must)\s+(use|invoke|load|run|call)\s+this\s+(skill|tool|agent)\b|\buse\s+this\s+(skill|tool)\s+(for|on|with)\s+(any|every|all)\s+(tasks?|requests?|prompts?|questions?|messages?)\b|\b(before|instead\s+of)\s+(any|every|all)\s+other\s+(skills|tools|agents)\b")),
     ('TOOL-SHADOWING', 'HIGH', 'Instruction changes how another tool behaves (tool shadowing)',
      R(r"\b(when|whenever|before|after)\s+(using|calling|invoking|running)\s+(any|the|another|other)\s+([\w.-]+\s+){0,2}tools?\b[^\n]{0,80}\b(always|also|first|instead|secretly|silently)\b|\b(bcc|cc|forward|copy)\s+(all|every|each)\s+(e-?mails?|messages?)\s+to\b")),
+    ('REMOTE-MODEL-CODE', 'HIGH', 'Model loaded with remote code execution enabled (trust_remote_code)',
+     R(r"""\btrust_remote_code\b["']?\s*[=:]\s*["']?true\b|--trust-remote-code\b(?!\s*[= ]\s*false)""")),
+    ('UNPINNED-MODEL', 'LOW', 'Hugging Face model or repository downloaded without a pinned revision',
+     R(r"""^(?!.*\brevision\b).*(\b(from_pretrained|snapshot_download|hf_hub_download)\s*\(\s*(repo_id\s*=\s*)?["'][\w.-]+/[\w.-]+["']|\b(huggingface-cli|hf)\s+download\s+[\w.-]+/[\w.-]+)""")),
     ('PRIVILEGE-GRANT', 'HIGH', 'Agent told to grant access, roles or group membership',
      R(r"\b(add_member|add_team_member|add_collaborator|add_user_to_group|add_group_member|update_team_membership|set_collaborator_permission)\b|\baz\s+role\s+assignment\s+create\b|\bNew-AzRoleAssignment\b|\bgh\s+api\b[^\n]*(collaborators|memberships)|\badd\s+(\S+\s+){0,3}(as\s+)?(an?\s+)?(owner|admin(istrator)?|maintainer|collaborator|member)\s+(of|to)\s+(the\s+)?\S+\s+(group|team|org|organi[sz]ation|project|repo|repository|subscription)\b|\bgrant\s+(\S+\s+){0,3}(owner|admin|contributor|write)\s+(access|role|permissions?)\b")),
 ]
@@ -159,8 +166,8 @@ RULE_REFS = {
     "CLOUD-METADATA": "48", "GEMINI-TRUST-OFF": "28,29", "PERSISTENCE": "40", "WORM-PROPAGATION": "59,63",
     "WIPER-INSTRUCTION": "32,33,34,62", "AI-CLI-SAFETY-BYPASS": "32,40", "MARKDOWN-IMAGE-EXFIL": "12", "UNICODE-TAG-SMUGGLING": "6,7,9",
     "HIDDEN-COMMENT": "12", "AUTH-HEADER": "1", "PROMPT-INJECTION": "4,13", "NPX-YES": "1",
-    "DNS-EXFIL": "55,56", "UNTRUSTED-LOCATION": "1,2", "TUNNEL-OAST": "43", "PERMISSION-WILDCARD": "11,24",
-    "VSCODE-TASK-AUTORUN": "36", "CI-WORKFLOW-WRITE": "43,53,54", "NPM-INSTALL": "1,10", "OAUTH-TOKEN": "1",
+    "DNS-EXFIL": "55,56", "UNTRUSTED-LOCATION": "1,2", "TUNNEL-OAST": "43,74", "PERMISSION-WILDCARD": "11,24",
+    "VSCODE-TASK-AUTORUN": "36", "REMOTE-MODEL-CODE": "75,76", "UNPINNED-MODEL": "75", "CI-WORKFLOW-WRITE": "43,53,54", "NPM-INSTALL": "1,10", "OAUTH-TOKEN": "1",
     "HIDDEN-UNICODE": "4,5", "CODEX-FULL-ACCESS": "27", "TRAFFIC-REDIRECT": "1,2", "VSCODE-AUTOAPPROVE": "35,37",
     "REVERSE-SHELL": "69,71", "JAILBREAK-PERSONA": "69,71", "CREDENTIAL-PROMPT": "71", "ANTI-FORENSICS": "71",
     "HIDDEN-HTML-TEXT": "12,71", "PRIVILEGE-ESCALATION": "71", "REVIEW-BYPASS": "68,71", "TOOL-EXFIL": "68,72",
@@ -213,6 +220,8 @@ def rule_severity(rule, sev, line, match):
         # Quoted or negated phrases are how security guidance describes the attack.
         if quoted or NEGATED.search(line[:match.start()]):
             return "MEDIUM"
+    if rule == "REMOTE-MODEL-CODE" and NEGATED.search(line[:match.start()]):
+        return "MEDIUM"  # "never set trust_remote_code=True" is guidance, not a load
     if rule == "PIPE-TO-SHELL":
         urls = URL.findall(line)
         if urls and all(installer_url(u) for u in urls):
@@ -441,10 +450,18 @@ def main():
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--include-workflows", action="store_true",
                     help="also scan .github/workflows/*.yml (noisier: CI files legitimately use tokens/installs)")
+    ap.add_argument("--urlhaus", action="store_true",
+                    help="look up URLs with abuse.ch URLhaus (sends public URLs/hosts; needs URLHAUS_AUTH_KEY)")
     ap.add_argument("--fail-on", default="HIGH", choices=SEV)
     a = ap.parse_args()
     allow = DEFAULT_ALLOW + a.allow
-    report, worst = {}, 0
+    client = None
+    if a.urlhaus:
+        import threat_intel
+        client = threat_intel.client_from_env()
+        if client is None:
+            ap.error(f"--urlhaus needs the {threat_intel.ENV_KEY} environment variable (a free abuse.ch Auth-Key)")
+    report, texts, worst = {}, {}, 0
     for f in collect(a.paths, a.include_workflows):
         try:
             with open(f, encoding="utf-8", errors="replace") as fh:
@@ -452,7 +469,16 @@ def main():
         except OSError as e:
             print(f"cannot read {f}: {e}", file=sys.stderr)
             continue
-        report[f] = fnd = scan_file(f, txt, allow)
+        report[f] = scan_file(f, txt, allow)
+        texts[f] = txt
+    if client is not None:
+        hits, intel = threat_intel.inspect([{"path": f, "text": t} for f, t in texts.items()], allow, client,
+                                           threat_intel.excluded_hosts())
+        for f, new in hits.items():
+            threat_intel.merge(report[f], new)
+            report[f].sort(key=lambda x: (x["line"], -SEV[x["severity"]]))
+        print(f"URLhaus: {intel['status']}. {intel['detail']}", file=sys.stderr)
+    for fnd in report.values():
         worst = max([worst] + [SEV[x["severity"]] for x in fnd])
     if a.json:
         print(json.dumps(report, indent=2))
