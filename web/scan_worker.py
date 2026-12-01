@@ -18,6 +18,9 @@ def main() -> None:
             result.append({"path": document["path"], "findings": []})
             continue
         findings = scan_file("/repository/" + document["path"], document["text"], DEFAULT_ALLOW)
+        # UNTRUSTED-LOCATION is about where a file sits on a local disk. Uploaded and repository
+        # paths are relative names, so a skill folder called "tmp" must not count as Downloads/tmp.
+        findings = [f for f in findings if f["rule"] != "UNTRUSTED-LOCATION"]
         payloads = PayloadInspector(document["path"])
         findings.extend(payloads.inspect(document["text"]))
         structured, mcp = inspect_mcp(document["path"], document["text"], payloads)

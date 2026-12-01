@@ -63,8 +63,10 @@ AZDO_SEGMENT = re.compile(r"[A-Za-z0-9_. -]{1,100}")
 HOST = re.compile(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?")
 TOKEN = re.compile(r"[\x21-\x7e]{8,256}")
 MAX_TREE_PAGES = 50
+# Text files a skill bundles are inspected too: agents can be told to read them.
 SKILL_SUFFIXES = {".md", ".mdc", ".json", ".toml", ".yaml", ".yml", ".sh", ".bash", ".zsh",
-                  ".py", ".js", ".mjs", ".cjs", ".ts", ".ps1", ".rb"}
+                  ".py", ".js", ".mjs", ".cjs", ".ts", ".ps1", ".rb",
+                  ".txt", ".html", ".htm", ".css", ".csv"}
 
 
 def is_skill_member(path: str, roots: set[str], workflows: bool = False) -> bool:

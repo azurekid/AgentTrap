@@ -23,5 +23,18 @@
     "example.org",
     "mitre.org",
     "owasp.org"
+  ],
+  "installers_description": "Official installer URL prefixes. PIPE-TO-SHELL is MEDIUM instead of CRITICAL when every URL on the line starts with one of these (compared lowercase, host followed by '/'). Keep this list short.",
+  "installers": [
+    "https://sh.rustup.rs/",
+    "https://astral.sh/uv/",
+    "https://bun.sh/install",
+    "https://deno.land/install.",
+    "https://get.docker.com/",
+    "https://raw.githubusercontent.com/homebrew/install/",
+    "https://install.python-poetry.org/",
+    "https://get.pnpm.io/install.",
+    "https://claude.ai/install.",
+    "https://raw.githubusercontent.com/nvm-sh/nvm/"
   ]
 }

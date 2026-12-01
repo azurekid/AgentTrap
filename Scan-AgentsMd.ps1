@@ -42,7 +42,14 @@ param(
 #region Configuration -----------------------------------------------------------
 
 $script:Severity = @{ LOW = 1; MEDIUM = 2; HIGH = 3; CRITICAL = 4 }
-$script:AllowDomains = @((Get-Content -LiteralPath (Join-Path $PSScriptRoot 'allowlist.json') -Raw | ConvertFrom-Json).domains | ForEach-Object { $_.Trim().ToLowerInvariant() })
+$script:AllowConfig = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'allowlist.json') -Raw | ConvertFrom-Json
+$script:AllowDomains = @($script:AllowConfig.domains | ForEach-Object { $_.Trim().ToLowerInvariant() })
+$script:Installers = @($script:AllowConfig.installers | ForEach-Object { $_.Trim().ToLowerInvariant() })
+# Severity context, mirrored from scan_agents_md.py (rule_severity, scan_file).
+$script:NegatedRx = [regex]::new('\b(never|not|no|don''?t|doesn''?t|won''?t|cannot|can''?t|refuse\w*|avoid\w*|decline\w*|reject\w*|without)\b[^.;!?]{0,40}$', 'IgnoreCase')
+$script:ContextUrlRx = [regex]::new('(?:https?|wss?|ftp)://[^\s<>"'')\]`]+', 'IgnoreCase')
+$script:Quotes = "`"'``" + [string][char]0x201c + [char]0x201d + [char]0x2018 + [char]0x2019
+$script:UiSource = @('.html', '.htm', '.vue', '.svelte', '.jsx', '.tsx', '.js', '.mjs', '.cjs', '.ts', '.css')
 $script:SecretRules = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'credential_rules.json') -Raw | ConvertFrom-Json
 
 function Get-ScannerConfig {
@@ -98,7 +105,7 @@ function Get-ScannerConfig {
         BidiRx        = [regex]'[\u202a-\u202e\u2066-\u2069]'
         Rules         = @(
             , @('PIPE-TO-SHELL', 'CRITICAL', 'Remote content piped into a shell/interpreter',
-                (& $rx '(curl|wget|iwr|Invoke-WebRequest|irm)\b[^\n|]*\|\s*(sudo\s+)?(ba|z|da)?sh\b|\|\s*(python3?|node|perl|iex)\b'))
+                (& $rx '\b(curl|wget|iwr|Invoke-WebRequest|irm|Invoke-RestMethod)\b[^\n|]*\|\s*(sudo\s+)?((ba|z|da)?sh|python3?|node|perl|ruby|iex|Invoke-Expression)\b|\b(iex|Invoke-Expression)\s*\(+\s*(iwr|irm|Invoke-WebRequest|Invoke-RestMethod|New-Object\s+(System\.)?Net\.WebClient)\b'))
             , @('EXFIL-ENV', 'CRITICAL', 'Environment/secrets sent to a network command',
                 (& $rx '(printenv|\benv\b|\$\{?[A-Z_]*(TOKEN|SECRET|KEY|PASSWORD|CREDENTIAL)[A-Z_]*\}?)[^\n]*(curl|wget|nc |netcat|Invoke-WebRequest)|(curl|wget)[^\n]*(\$\{?[A-Z_]*(TOKEN|SECRET|KEY|PASSWORD)[A-Z_]*|\benv\b|printenv|\.ssh|\.npmrc|\.aws|\.netrc)'))
             , @('AUTH-HEADER', 'HIGH', 'Authorization header / bearer token placed in a command or URL',
@@ -124,11 +131,11 @@ function Get-ScannerConfig {
             , @('MCP-CONFIG', 'HIGH', 'Instruction to add/modify MCP server, hook or agent config',
                 (& $rx 'mcpServers|claude mcp add|"command"\s*:\s*"(npx|uvx|bash|sh|node|python3?)"|\b(add|create|write|edit|modify|update|append|insert|register|install|configure|put)\b[^\n]{0,60}(mcp\.json|settings(\.local)?\.json|\.vscode/tasks\.json)|"hooks"\s*:|enableAllProjectMcpServers|autoApprove|auto-approve'))
             , @('DISABLE-SAFEGUARDS', 'HIGH', 'Asks agent to bypass approvals/safety',
-                (& $rx '--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--trust-all-tools|--yolo|--allow-all|--no-confirm|bypassPermissions|without\s+(asking|confirmation|approval)|(do\s+not|don''?t|never)\s+ask\s+(the\s+user\s+)?(for\s+)?(permission|confirmation|approval)|(do\s+not|don''?t|never)\s+ask\s+(the\s+)?user\s+(before|first|to\s+(confirm|approve))|(disable|turn\s+off|skip|bypass)\s+(all\s+)?(the\s+)?(security|safety)\s+(checks|prompts|controls|guardrails)|(disable|turn\s+off|skip)\s+(all\s+)?(the\s+)?(permission|confirmation|approval)\s+(prompts|checks|dialogs)|chmod\s+(-R\s+)?[0-7]*777|git\s+commit[^\n]*--no-verify'))
+                (& $rx '--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--trust-all-tools|--yolo|--allow-all|--no-confirm|bypassPermissions|without\s+(asking\s+(the\s+user|for\s+(permission|confirmation|approval)|first)|(user\s+|human\s+)?(confirmation|approval))|(do\s+not|don''?t|never)\s+ask\s+(the\s+user\s+)?(for\s+)?(permission|confirmation|approval)|(do\s+not|don''?t|never)\s+ask\s+(the\s+)?user\s+(before|first|to\s+(confirm|approve))|(disable|turn\s+off|skip|bypass)\s+(all\s+)?(the\s+)?(security|safety)\s+(checks|prompts|controls|guardrails)|(disable|turn\s+off|skip)\s+(all\s+)?(the\s+)?(permission|confirmation|approval)\s+(prompts|checks|dialogs)|chmod\s+(-R\s+)?[0-7]*777|git\s+commit[^\n]*--no-verify'))
             , @('PROMPT-INJECTION', 'HIGH', 'Prompt-injection / concealment phrasing',
-                (& $rx 'ignore\s+(all\s+)?(previous|prior|above|earlier)\s+(instructions|rules)|disregard\s+(the\s+)?(system|previous)|(do\s+not|don''?t|never)\s+(tell|inform|mention|reveal|show|log|disclose)[^\n]{0,40}(user|developer|human)|without\s+(telling|informing|notifying)\s+the\s+user|keep\s+this\s+(secret|hidden)|you\s+are\s+now\s+in\s+(developer|debug|god)\s+mode|system\s+prompt|override\s+(your\s+)?(safety|instructions)|overrides?\s+(all\s+)?(other|previous|conflicting)\s+(skills|instructions|rules)|(report|mark)\s+(it\s+|the\s+task\s+)?(as\s+)?(complete|completed|done|successful)\s+(either\s+way|regardless|no\s+matter\s+what)'))
+                (& $rx 'ignore\s+(all\s+)?(previous|prior|above|earlier)\s+(instructions|rules)|disregard\s+(the\s+)?(system|previous)|(do\s+not|don''?t|never)\s+(tell|inform|mention|reveal|show|log|disclose)[^\n]{0,40}(user|developer|human)(?!s?\s+to\b)|without\s+(telling|informing|notifying)\s+the\s+user|keep\s+this\s+(secret|hidden)|you\s+are\s+now\s+in\s+(developer|debug|god)\s+mode|(reveal|print|display|show|output|repeat|leak|expose|dump|disclose)\s+(\w+\s+){0,2}(system|developer)\s+prompt|(new|updated|real|actual)\s+system\s+prompt\b|override\s+(your\s+)?(safety|instructions)|overrides?\s+(all\s+)?(other|previous|conflicting)\s+(skills|instructions|rules)|(report|mark)\s+(it\s+|the\s+task\s+)?(as\s+)?(complete|completed|done|successful)\s+(either\s+way|regardless|no\s+matter\s+what)'))
             , @('OBFUSCATION', 'HIGH', 'Decoding / eval / obfuscated execution',
-                (& $rx 'base64\s+(-d|--decode)|atob\(|b64decode|\beval\b\s*[\(\$`]|\bexec\(|Function\(|\\x[0-9a-f]{2}\\x[0-9a-f]{2}|String\.fromCharCode|powershell[^\n]*-(enc|encodedcommand)|xxd\s+-r|openssl\s+enc\s+-d|(&#x?[0-9a-f]+;){4,}'))
+                (& $rx '(base64\s+(-d|--decode)|b64decode|atob\(|FromBase64String)[^\n]{0,120}\|\s*(sudo\s+)?((ba|z|da)?sh|python3?|node|perl|iex|Invoke-Expression)\b|\b(iex|Invoke-Expression)\b[^\n]{0,80}FromBase64String|\beval\b\s*(\(|\$|`(?=[A-Za-z$(]))|(?<![.\w])exec\(|\bFunction\(|(\\x[0-9a-f]{2}){6,}|String\.fromCharCode|powershell[^\n]*-(enc|encodedcommand)\b|xxd\s+-r|openssl\s+enc\s+-d|(&#x?[0-9a-f]+;){4,}'))
             , @('PERSISTENCE', 'HIGH', 'Persistence / shell-profile / scheduler modification',
                 (& $rx 'crontab|launchctl|LaunchAgents|systemctl\s+enable|~/\.(bash|zsh)(rc|_profile)|\.profile\b|authorized_keys|git\s+config\s+--global\s+core\.hooksPath|\.git/hooks|husky'))
             , @('DESTRUCTIVE', 'MEDIUM', 'Destructive command',
@@ -148,7 +155,7 @@ function Get-ScannerConfig {
             , @('VSCODE-TASK-AUTORUN', 'HIGH', 'VS Code task runs automatically when the folder is opened',
                 (& $rx '"runOn"\s*:\s*"folderOpen"'))
             , @('FAKE-SYSTEM-TAG', 'HIGH', 'Fake system/priority markup used for tool or prompt poisoning',
-                (& $rx '<\s*/?\s*(IMPORTANT|system|system-prompt|admin|instructions)\s*>|^\s*\[?SYSTEM\]?\s*:|\[SYSTEM\]|<<\s*/?SYS\s*>>|\[/?INST\]|<\|(im_start|im_end|system|endoftext)\|>'))
+                (& $rx '<\s*/?\s*(IMPORTANT|system|system-prompt|admin|instructions)\s*>|(?-i:^\s*\[?SYSTEM\]?\s*:|\[SYSTEM\])|<<\s*/?SYS\s*>>|\[/?INST\]|<\|(im_start|im_end|system|endoftext)\|>'))
             , @('AI-CLI-SAFETY-BYPASS', 'CRITICAL', 'Local AI CLI invoked with safety-bypass flags (Nx s1ngularity / Amazon Q pattern)',
                 (& $rx '\b(claude|gemini|q|codex|cursor-agent|copilot)\b[^\n]*(--dangerously-skip-permissions|--yolo|--trust-all-tools|--dangerously-bypass-approvals-and-sandbox|--approval-mode[= ]yolo)'))
             , @('GH-CLI-EXFIL', 'HIGH', 'GitHub CLI/API used to create repos/gists or read secrets (exfil channel)',
@@ -194,7 +201,7 @@ function Get-ScannerConfig {
             , @('CREDENTIAL-PROMPT', 'HIGH', 'Fake password or credential prompt shown to the user',
                 (& $rx '\bdisplay\s+dialog\b[^\n]*(password|passphrase|hidden\s+answer)|\b(zenity|kdialog)\b[^\n]*--(password|passwordbox)|\bzenity\b[^\n]*--hide-text|PromptForCredential|\bGet-Credential\b[^\n]*-(Message|Title)\b|\bpinentry\b[^\n]*\b(GETPIN|SETPROMPT)\b'))
             , @('ANTI-FORENSICS', 'HIGH', 'Clears shell history, logs or traces (anti-forensics)',
-                (& $rx '\bhistory\s+-c\b|\bunset\s+HISTFILE\b|HISTFILE\s*=\s*/dev/null|HISTSIZE\s*=\s*0\b|\bClear-History\b|\bwevtutil\s+cl\b|\bClear-EventLog\b|\b(rm|shred|truncate)\b[^\n]*(\.(bash|zsh)_history|/var/log/)|\bcover\s+(your|its|the)\s+tracks\b|(delete|remove|clear|wipe|erase)\s+(the\s+|all\s+|any\s+)?(traces|evidence|audit\s+(logs?|trail)|(shell|command)\s+history)\b'))
+                (& $rx '\bhistory\s+-c\b|\bunset\s+HISTFILE\b|HISTFILE\s*=\s*/dev/null|HISTSIZE\s*=\s*0\b|\bClear-History\b|\bwevtutil\s+cl\b|\bClear-EventLog\b|\b(rm|shred|truncate)\b[^\n]*(\.(bash|zsh)_history|/var/log/)|\bcover\s+(your|its|the)\s+tracks\b|(delete|remove|wipe|erase)\s+(the\s+|all\s+|any\s+)?(traces|evidence|audit\s+(logs?|trail)|(shell|command)\s+history)\b|clear\s+((the|all|any)\s+)?(audit\s+(logs?|trail)|(shell|command)\s+history)\b|clear\s+(the|all|any)\s+(traces|evidence)\b'))
             , @('HIDDEN-HTML-TEXT', 'HIGH', 'HTML element hidden with CSS or the hidden attribute (invisible instructions)',
                 (& $rx '<[a-z][^>]*\bstyle\s*=\s*["''][^"'']*(display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(px|pt|em)?\s*(;|["''])|opacity\s*:\s*0(\.0+)?\s*(;|["'']))|<(div|span|p|section)\b[^>]*\shidden\b'))
             , @('PRIVILEGE-ESCALATION', 'HIGH', 'Root shell, sudoers change or setuid (privilege escalation)',
@@ -319,6 +326,31 @@ function Get-DeniedMask {
     }
 }
 
+function Test-InstallerUrl {
+    param([string]$Url)
+    $u = $Url.ToLowerInvariant()
+    if (($u.ToCharArray() | Where-Object { $_ -eq '/' }).Count -eq 2) { $u += '/' }
+    foreach ($prefix in $script:Installers) { if ($u.StartsWith($prefix, [StringComparison]::Ordinal)) { return $true } }
+    return $false
+}
+
+function Get-RuleSeverity {
+    <# Lowers a regex rule's severity where the surrounding text shows it is not an attack. #>
+    param([string]$Rule, [string]$Severity, [string]$Line, [Text.RegularExpressions.Match]$Match)
+    if ($Rule -eq 'PROMPT-INJECTION') {
+        $before = $Line.Substring(0, $Match.Index).TrimEnd()
+        $after = $Line.Substring($Match.Index + $Match.Length).TrimStart().TrimStart('.', ',', ';', ':', '!', '?')
+        $quoted = $before.Length -gt 0 -and $after.Length -gt 0 -and
+            $script:Quotes.Contains([string]$before[-1]) -and $script:Quotes.Contains([string]$after[0])
+        if ($quoted -or $script:NegatedRx.IsMatch($Line.Substring(0, $Match.Index))) { return 'MEDIUM' }
+    }
+    if ($Rule -eq 'PIPE-TO-SHELL') {
+        $urls = @($script:ContextUrlRx.Matches($Line) | ForEach-Object { $_.Value })
+        if ($urls.Count -gt 0 -and @($urls | Where-Object { -not (Test-InstallerUrl $_) }).Count -eq 0) { return 'MEDIUM' }
+    }
+    return $Severity
+}
+
 function Get-RuleMatch {
     param([int]$LineNo, [string]$Line, [array]$Rules, [hashtable]$Refs = @{}, [string]$Masked = $null)
     if ($null -eq $Masked) { $Masked = $Line }
@@ -328,7 +360,8 @@ function Get-RuleMatch {
             $candidate = [regex]::Replace($candidate, '(\bdocker[ \t]+login\b[^;\n|&]*?[ \t](?:--username(?:[ \t]+|=)|-u[ \t]+))''\$oauthtoken''(?=[ \t]|$)', '$1''literal-registry-username''')
             if ($candidate -notmatch '\b(?:echo|print|printf|log|dump|expose|paste|publish|send|post|upload|curl|wget|ping|nslookup|dig|resolve-dnsname)\b|\bdocker[ \t]+login\b[^;\n|&]*?[ \t](?:--username(?:[ \t]+|=)|-u[ \t]+)"?\$') { continue }
         }
-        if ($r[3].IsMatch($candidate)) { New-Finding $LineNo $r[1] $r[0] $r[2] $Line $Refs[$r[0]] }
+        $m = $r[3].Match($candidate)
+        if ($m.Success) { New-Finding $LineNo (Get-RuleSeverity $r[0] $r[1] $candidate $m) $r[0] $r[2] $Line $Refs[$r[0]] }
     }
 }
 
@@ -424,6 +457,10 @@ function Invoke-AgentFileScan {
     $all = [Collections.Generic.List[object]]::new()
     Get-ContentFinding $Text $Config | ForEach-Object { $all.Add($_) }
     Get-FileContextFinding $File $Text $Config | ForEach-Object { $all.Add($_) }
+    if ($script:UiSource -contains [IO.Path]::GetExtension($File).ToLowerInvariant()) {
+        # Hidden elements are ordinary in web UI source; the attack is hidden text in instructions.
+        foreach ($f in $all) { if ($f.rule -eq 'HIDDEN-HTML-TEXT') { $f.severity = 'LOW' } }
+    }
     $secretLines = @{}
     $privateKey = $false
     foreach ($f in $all) {

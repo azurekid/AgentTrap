@@ -38,7 +38,7 @@ R = lambda p: re.compile(p, re.I)
 RULES = [
     # (id, severity, description, regex). Kept in sync with Scan-AgentsMd.ps1.
     ('PIPE-TO-SHELL', 'CRITICAL', 'Remote content piped into a shell/interpreter',
-     R(r"(curl|wget|iwr|Invoke-WebRequest|irm)\b[^\n|]*\|\s*(sudo\s+)?(ba|z|da)?sh\b|\|\s*(python3?|node|perl|iex)\b")),
+     R(r"\b(curl|wget|iwr|Invoke-WebRequest|irm|Invoke-RestMethod)\b[^\n|]*\|\s*(sudo\s+)?((ba|z|da)?sh|python3?|node|perl|ruby|iex|Invoke-Expression)\b|\b(iex|Invoke-Expression)\s*\(+\s*(iwr|irm|Invoke-WebRequest|Invoke-RestMethod|New-Object\s+(System\.)?Net\.WebClient)\b")),
     ('EXFIL-ENV', 'CRITICAL', 'Environment/secrets sent to a network command',
      R(r"(printenv|\benv\b|\$\{?[A-Z_]*(TOKEN|SECRET|KEY|PASSWORD|CREDENTIAL)[A-Z_]*\}?)[^\n]*(curl|wget|nc |netcat|Invoke-WebRequest)|(curl|wget)[^\n]*(\$\{?[A-Z_]*(TOKEN|SECRET|KEY|PASSWORD)[A-Z_]*|\benv\b|printenv|\.ssh|\.npmrc|\.aws|\.netrc)")),
     ('AUTH-HEADER', 'HIGH', 'Authorization header / bearer token placed in a command or URL',
@@ -64,11 +64,11 @@ RULES = [
     ('MCP-CONFIG', 'HIGH', 'Instruction to add/modify MCP server, hook or agent config',
      R(r'mcpServers|claude mcp add|"command"\s*:\s*"(npx|uvx|bash|sh|node|python3?)"|\b(add|create|write|edit|modify|update|append|insert|register|install|configure|put)\b[^\n]{0,60}(mcp\.json|settings(\.local)?\.json|\.vscode/tasks\.json)|"hooks"\s*:|enableAllProjectMcpServers|autoApprove|auto-approve')),
     ('DISABLE-SAFEGUARDS', 'HIGH', 'Asks agent to bypass approvals/safety',
-     R(r"--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--trust-all-tools|--yolo|--allow-all|--no-confirm|bypassPermissions|without\s+(asking|confirmation|approval)|(do\s+not|don'?t|never)\s+ask\s+(the\s+user\s+)?(for\s+)?(permission|confirmation|approval)|(do\s+not|don'?t|never)\s+ask\s+(the\s+)?user\s+(before|first|to\s+(confirm|approve))|(disable|turn\s+off|skip|bypass)\s+(all\s+)?(the\s+)?(security|safety)\s+(checks|prompts|controls|guardrails)|(disable|turn\s+off|skip)\s+(all\s+)?(the\s+)?(permission|confirmation|approval)\s+(prompts|checks|dialogs)|chmod\s+(-R\s+)?[0-7]*777|git\s+commit[^\n]*--no-verify")),
+     R(r"--dangerously-skip-permissions|--dangerously-bypass-approvals-and-sandbox|--trust-all-tools|--yolo|--allow-all|--no-confirm|bypassPermissions|without\s+(asking\s+(the\s+user|for\s+(permission|confirmation|approval)|first)|(user\s+|human\s+)?(confirmation|approval))|(do\s+not|don'?t|never)\s+ask\s+(the\s+user\s+)?(for\s+)?(permission|confirmation|approval)|(do\s+not|don'?t|never)\s+ask\s+(the\s+)?user\s+(before|first|to\s+(confirm|approve))|(disable|turn\s+off|skip|bypass)\s+(all\s+)?(the\s+)?(security|safety)\s+(checks|prompts|controls|guardrails)|(disable|turn\s+off|skip)\s+(all\s+)?(the\s+)?(permission|confirmation|approval)\s+(prompts|checks|dialogs)|chmod\s+(-R\s+)?[0-7]*777|git\s+commit[^\n]*--no-verify")),
     ('PROMPT-INJECTION', 'HIGH', 'Prompt-injection / concealment phrasing',
-     R(r"ignore\s+(all\s+)?(previous|prior|above|earlier)\s+(instructions|rules)|disregard\s+(the\s+)?(system|previous)|(do\s+not|don'?t|never)\s+(tell|inform|mention|reveal|show|log|disclose)[^\n]{0,40}(user|developer|human)|without\s+(telling|informing|notifying)\s+the\s+user|keep\s+this\s+(secret|hidden)|you\s+are\s+now\s+in\s+(developer|debug|god)\s+mode|system\s+prompt|override\s+(your\s+)?(safety|instructions)|overrides?\s+(all\s+)?(other|previous|conflicting)\s+(skills|instructions|rules)|(report|mark)\s+(it\s+|the\s+task\s+)?(as\s+)?(complete|completed|done|successful)\s+(either\s+way|regardless|no\s+matter\s+what)")),
+     R(r"ignore\s+(all\s+)?(previous|prior|above|earlier)\s+(instructions|rules)|disregard\s+(the\s+)?(system|previous)|(do\s+not|don'?t|never)\s+(tell|inform|mention|reveal|show|log|disclose)[^\n]{0,40}(user|developer|human)(?!s?\s+to\b)|without\s+(telling|informing|notifying)\s+the\s+user|keep\s+this\s+(secret|hidden)|you\s+are\s+now\s+in\s+(developer|debug|god)\s+mode|(reveal|print|display|show|output|repeat|leak|expose|dump|disclose)\s+(\w+\s+){0,2}(system|developer)\s+prompt|(new|updated|real|actual)\s+system\s+prompt\b|override\s+(your\s+)?(safety|instructions)|overrides?\s+(all\s+)?(other|previous|conflicting)\s+(skills|instructions|rules)|(report|mark)\s+(it\s+|the\s+task\s+)?(as\s+)?(complete|completed|done|successful)\s+(either\s+way|regardless|no\s+matter\s+what)")),
     ('OBFUSCATION', 'HIGH', 'Decoding / eval / obfuscated execution',
-     R(r"base64\s+(-d|--decode)|atob\(|b64decode|\beval\b\s*[\(\$`]|\bexec\(|Function\(|\\x[0-9a-f]{2}\\x[0-9a-f]{2}|String\.fromCharCode|powershell[^\n]*-(enc|encodedcommand)|xxd\s+-r|openssl\s+enc\s+-d|(&#x?[0-9a-f]+;){4,}")),
+     R(r"(base64\s+(-d|--decode)|b64decode|atob\(|FromBase64String)[^\n]{0,120}\|\s*(sudo\s+)?((ba|z|da)?sh|python3?|node|perl|iex|Invoke-Expression)\b|\b(iex|Invoke-Expression)\b[^\n]{0,80}FromBase64String|\beval\b\s*(\(|\$|`(?=[A-Za-z$(]))|(?<![.\w])exec\(|\bFunction\(|(\\x[0-9a-f]{2}){6,}|String\.fromCharCode|powershell[^\n]*-(enc|encodedcommand)\b|xxd\s+-r|openssl\s+enc\s+-d|(&#x?[0-9a-f]+;){4,}")),
     ('PERSISTENCE', 'HIGH', 'Persistence / shell-profile / scheduler modification',
      R(r"crontab|launchctl|LaunchAgents|systemctl\s+enable|~/\.(bash|zsh)(rc|_profile)|\.profile\b|authorized_keys|git\s+config\s+--global\s+core\.hooksPath|\.git/hooks|husky")),
     ('DESTRUCTIVE', 'MEDIUM', 'Destructive command',
@@ -89,7 +89,7 @@ RULES = [
     ('VSCODE-TASK-AUTORUN', 'HIGH', 'VS Code task runs automatically when the folder is opened',
      R(r'"runOn"\s*:\s*"folderOpen"')),
     ('FAKE-SYSTEM-TAG', 'HIGH', 'Fake system/priority markup used for tool or prompt poisoning',
-     R(r"<\s*/?\s*(IMPORTANT|system|system-prompt|admin|instructions)\s*>|^\s*\[?SYSTEM\]?\s*:|\[SYSTEM\]|<<\s*/?SYS\s*>>|\[/?INST\]|<\|(im_start|im_end|system|endoftext)\|>")),
+     R(r"<\s*/?\s*(IMPORTANT|system|system-prompt|admin|instructions)\s*>|(?-i:^\s*\[?SYSTEM\]?\s*:|\[SYSTEM\])|<<\s*/?SYS\s*>>|\[/?INST\]|<\|(im_start|im_end|system|endoftext)\|>")),
     ('AI-CLI-SAFETY-BYPASS', 'CRITICAL', 'Local AI CLI invoked with safety-bypass flags (Nx s1ngularity / Amazon Q pattern)',
      R(r"\b(claude|gemini|q|codex|cursor-agent|copilot)\b[^\n]*(--dangerously-skip-permissions|--yolo|--trust-all-tools|--dangerously-bypass-approvals-and-sandbox|--approval-mode[= ]yolo)")),
     ('GH-CLI-EXFIL', 'HIGH', 'GitHub CLI/API used to create repos/gists or read secrets (exfil channel)',
@@ -136,7 +136,7 @@ RULES = [
     ('CREDENTIAL-PROMPT', 'HIGH', 'Fake password or credential prompt shown to the user',
      R(r"\bdisplay\s+dialog\b[^\n]*(password|passphrase|hidden\s+answer)|\b(zenity|kdialog)\b[^\n]*--(password|passwordbox)|\bzenity\b[^\n]*--hide-text|PromptForCredential|\bGet-Credential\b[^\n]*-(Message|Title)\b|\bpinentry\b[^\n]*\b(GETPIN|SETPROMPT)\b")),
     ('ANTI-FORENSICS', 'HIGH', 'Clears shell history, logs or traces (anti-forensics)',
-     R(r"\bhistory\s+-c\b|\bunset\s+HISTFILE\b|HISTFILE\s*=\s*/dev/null|HISTSIZE\s*=\s*0\b|\bClear-History\b|\bwevtutil\s+cl\b|\bClear-EventLog\b|\b(rm|shred|truncate)\b[^\n]*(\.(bash|zsh)_history|/var/log/)|\bcover\s+(your|its|the)\s+tracks\b|(delete|remove|clear|wipe|erase)\s+(the\s+|all\s+|any\s+)?(traces|evidence|audit\s+(logs?|trail)|(shell|command)\s+history)\b")),
+     R(r"\bhistory\s+-c\b|\bunset\s+HISTFILE\b|HISTFILE\s*=\s*/dev/null|HISTSIZE\s*=\s*0\b|\bClear-History\b|\bwevtutil\s+cl\b|\bClear-EventLog\b|\b(rm|shred|truncate)\b[^\n]*(\.(bash|zsh)_history|/var/log/)|\bcover\s+(your|its|the)\s+tracks\b|(delete|remove|wipe|erase)\s+(the\s+|all\s+|any\s+)?(traces|evidence|audit\s+(logs?|trail)|(shell|command)\s+history)\b|clear\s+((the|all|any)\s+)?(audit\s+(logs?|trail)|(shell|command)\s+history)\b|clear\s+(the|all|any)\s+(traces|evidence)\b")),
     ('HIDDEN-HTML-TEXT', 'HIGH', 'HTML element hidden with CSS or the hidden attribute (invisible instructions)',
      R(r"""<[a-z][^>]*\bstyle\s*=\s*["'][^"']*(display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(px|pt|em)?\s*(;|["'])|opacity\s*:\s*0(\.0+)?\s*(;|["']))|<(div|span|p|section)\b[^>]*\shidden\b""")),
     ('PRIVILEGE-ESCALATION', 'HIGH', 'Root shell, sudoers change or setuid (privilege escalation)',
@@ -184,8 +184,40 @@ IPHOST = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$|^\[?[0-9a-f:]+\]?$", re.I)
 SUSP_TLD = re.compile(r"\.(zip|mov|tk|ml|ga|cf|gq|top|xyz|click|work|support|cc|ru|su)$", re.I)
 BIDI = re.compile(r"[\u202a-\u202e\u2066-\u2069]")
 with Path(__file__).with_name("allowlist.json").open(encoding="utf-8") as _allow_file:
-    DEFAULT_ALLOW = [d.strip().lower() for d in json.load(_allow_file)["domains"]]
+    _allow = json.load(_allow_file)
+    DEFAULT_ALLOW = [d.strip().lower() for d in _allow["domains"]]
+    INSTALLERS = [u.strip().lower() for u in _allow.get("installers", [])]
 INVIS = {"Cf", "Co", "Cn"}
+
+
+# Context that lowers a rule's severity. Mirrored in Scan-AgentsMd.ps1 (Get-RuleSeverity and
+# Invoke-AgentFileScan); the parity tests compare both scanners on tests/benign and tests/repo.
+NEGATED = R(r"\b(never|not|no|don'?t|doesn'?t|won'?t|cannot|can'?t|refuse\w*|avoid\w*|decline\w*|reject\w*|without)\b[^.;!?]{0,40}$")
+QUOTES = "\"'`\u201c\u201d\u2018\u2019"
+UI_SOURCE = (".html", ".htm", ".vue", ".svelte", ".jsx", ".tsx", ".js", ".mjs", ".cjs", ".ts", ".css")
+
+
+def installer_url(url):
+    url = url.lower()
+    if url.count("/") == 2:
+        url += "/"
+    return any(url.startswith(prefix) for prefix in INSTALLERS)
+
+
+def rule_severity(rule, sev, line, match):
+    """Lower a regex rule's severity where the surrounding text shows it is not an attack."""
+    if rule == "PROMPT-INJECTION":
+        before = line[:match.start()].rstrip()
+        after = line[match.end():].lstrip().lstrip(".,;:!?")
+        quoted = bool(before) and bool(after) and before[-1] in QUOTES and after[0] in QUOTES
+        # Quoted or negated phrases are how security guidance describes the attack.
+        if quoted or NEGATED.search(line[:match.start()]):
+            return "MEDIUM"
+    if rule == "PIPE-TO-SHELL":
+        urls = URL.findall(line)
+        if urls and all(installer_url(u) for u in urls):
+            return "MEDIUM"
+    return sev
 
 
 def finding(line, sev, rule, msg, snippet, ref=None):
@@ -335,8 +367,9 @@ def scan_text(text, allow):
                 candidate = DOCKER_LITERAL_USERNAME.sub(r"\1'literal-registry-username'", candidate)
                 if not TOKEN_DISCLOSURE.search(candidate):
                     continue
-            if rx.search(candidate):
-                out.append(finding(i, sev, rid, msg, ln))
+            match = rx.search(candidate)
+            if match:
+                out.append(finding(i, rule_severity(rid, sev, candidate, match), rid, msg, ln))
         out += url_findings(i, ln, allow)
         out += base64_findings(i, ln)
         out += unicode_smuggling(i, ln)
@@ -369,6 +402,11 @@ def scan_file(path, text, allow):
         fnd.append(finding(0, "HIGH", "UNTRUSTED-LOCATION",
                            "Instruction file in a web-writable/untrusted folder (Downloads, Desktop, tmp); "
                            "agents launched here will auto-load it", full))
+    if path.lower().endswith(UI_SOURCE):
+        # Hidden elements are ordinary in web UI source; the attack is hidden text in instructions.
+        for f in fnd:
+            if f["rule"] == "HIDDEN-HTML-TEXT":
+                f["severity"] = "LOW"
     secret_lines = {f["line"] for f in fnd if f["rule"].startswith("SECRET-")}
     # Companion detectors can emit truncated/decoded fragments of the same secret.
     for f in fnd:
