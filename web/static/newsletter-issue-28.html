@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent tools fail at trust checks | Agent Security Weekly</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #05070c; --panel: #0a0f18; --line: #223046;
+      --text: #eef3fb; --muted: #aab7ca; --dim: #8292a8;
+      --cyan: #2ee6d6; --magenta: #ff4fc3; --link: #86dcff;
+      --critical: #ff5c7a; --high: #ff9d4d; --medium: #ffd166; --low: #6ee7a0;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: clamp(.75rem, 4vw, 3rem); background: var(--bg); color: var(--muted);
+      font: 1.02rem/1.7 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: anywhere;
+    }
+    main { max-width: 50rem; margin: auto; background: var(--panel); }
+    header, article, footer { padding-inline: clamp(1.25rem, 5vw, 3rem); }
+    .label { margin: 0; color: var(--dim); font: 600 .72rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .14em; }
+    .critical { --level: var(--critical); }
+    .high { --level: var(--high); }
+    .medium { --level: var(--medium); }
+    .low { --level: var(--low); }
+
+    header {
+      position: relative; isolation: isolate; overflow: hidden;
+      padding-block-end: clamp(1.5rem, 4vw, 2.25rem); border-block-end: 1px solid var(--line);
+      background: radial-gradient(ellipse at 100% 30%, #2b1539, transparent 65%),
+        linear-gradient(110deg, #0b1821, var(--panel) 62%);
+    }
+    header::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--cyan), var(--magenta)); }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: .4rem 1.5rem; padding-block: 1.25rem 1rem; border-block-end: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: .6rem; color: var(--text); font-size: 1.1rem; font-weight: 700; }
+    .brand b { color: var(--cyan); }
+    .logo { width: 1.9rem; fill: none; stroke: var(--cyan); stroke-width: 1.8; stroke-linejoin: round; }
+    .logo-core { fill: var(--cyan); stroke: none; }
+    .kicker { margin-block-start: 2rem; color: var(--cyan); }
+    .headline-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(7rem, 38%, 17rem); align-items: center; }
+    h1 {
+      margin: .5rem 0; max-width: 22ch; color: var(--text); font-size: clamp(1.75rem, 5vw, 3.2rem);
+      line-height: 1.08; letter-spacing: -.035em; text-wrap: balance;
+      text-shadow: 0 0 .45rem #2ee6d647, 0 0 1.35rem #ff4fc34d;
+    }
+    .radar { display: block; width: 100%; color: var(--cyan); overflow: visible; }
+    .radar-sweep { transform-origin: 150px 77px; }
+    .radar-target { color: var(--magenta); filter: drop-shadow(0 0 4px var(--magenta)); }
+    .radar-blip { fill: currentColor; stroke: none; }
+    @media screen and (prefers-reduced-motion: no-preference) {
+      .radar-sweep { animation: sweep 4.8s linear; }
+      .radar-blip { animation: pulse 4.8s ease-in-out; }
+    }
+    @keyframes sweep { from { transform: rotate(-360deg); } to { transform: rotate(0deg); } }
+    @keyframes pulse {
+      18%, 50%, 82% { opacity: .25; }
+      0%, 34%, 66%, 100% { opacity: 1; }
+    }
+
+    article { padding-block: clamp(1.5rem, 5vw, 2.75rem); }
+    h2, h3, strong { color: var(--text); }
+    article > h2 {
+      position: relative; margin: 2.75rem 0 1rem; padding: .3rem 0 .7rem 2rem;
+      font: 800 clamp(1.05rem, 3.4vw, 1.55rem)/1.3 var(--mono);
+      letter-spacing: .045em; text-transform: uppercase;
+      text-shadow: 1px 1px #ff4fc355, 0 0 .55rem #2ee6d660, 0 0 1.2rem #ff4fc34d;
+    }
+    article > h2::before {
+      content: ""; position: absolute; inset: .46rem auto auto .26rem;
+      width: .28rem; height: 1em; background: var(--cyan);
+      box-shadow: .48rem 0 var(--magenta), 0 0 .55rem #2ee6d680;
+      transform: skewX(-23deg);
+    }
+    article > h2::after {
+      content: ""; position: absolute; inset: auto 0 0; height: 1px;
+      background: linear-gradient(90deg, var(--cyan) 1.1rem, var(--magenta) 1.1rem 2.8rem, var(--line) 2.8rem, transparent);
+    }
+    article > h2:first-child {
+      margin-block-start: 0; color: var(--cyan);
+    }
+    article > h2:first-child + ul { color: var(--text); }
+    article > h3 {
+      margin: 1.8rem 0 .65rem; padding-inline-start: .6rem; border-inline-start: 2px solid var(--magenta);
+      color: var(--magenta); font: 700 .82rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .12em;
+      text-shadow: 0 0 .5rem #ff4fc359;
+    }
+    article > h4 { margin: 1.4rem 0 .5rem; color: var(--text); font-size: 1.18rem; line-height: 1.35; }
+    article > h3 + h4 { margin-block-start: 0; }
+    article > h4 + p { margin-block-start: .5rem; }
+    .threat { margin-block: .6rem 1.1rem; font-size: .93rem; }
+    .threat strong {
+      margin-inline-end: .3rem; color: var(--level, var(--text));
+      font: 700 .74rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .1em;
+    }
+
+    a { color: var(--link); text-decoration-color: #86dcff73; text-underline-offset: .2em; }
+    a:hover { text-decoration-color: currentColor; }
+    a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .cites a {
+      color: var(--cyan); font-size: .8em; vertical-align: .06em; white-space: nowrap;
+    }
+
+    ul { padding-inline-start: 1.3rem; }
+    li + li { margin-block-start: .5rem; }
+    li::marker { color: var(--cyan); }
+    .contains-task-list { padding: 0; list-style: none; }
+    .task-list-item { position: relative; padding-inline-start: 1.5rem; }
+    .task-list-item-checkbox {
+      position: absolute; top: .42rem; left: 0; width: .85rem; height: .85rem; margin: 0;
+      border: 1px solid var(--cyan); appearance: none;
+    }
+    .task-list-item-checkbox:checked { background: var(--cyan); }
+    p:has(+ ul) > strong:only-child { color: var(--magenta); font: 700 .72rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .14em; }
+    hr { margin: 2.5rem 0 1rem; border: 0; border-block-start: 1px dashed var(--line); }
+    hr + p { color: var(--dim); font-size: .85rem; }
+    footer {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1.5rem;
+      padding-block: .9rem; border-block-start: 1px solid var(--line); background: var(--bg);
+    }
+
+    @media (max-width: 30rem) {
+      .headline-row { grid-template-columns: minmax(0, 1fr) 6.5rem; }
+    }
+    @media print {
+      :root {
+        color-scheme: light; --bg: #fff; --panel: #fff; --line: #9aa8b8;
+        --text: #000; --muted: #1f2933; --dim: #4a5565; --cyan: #08695b; --magenta: #8a1f6a; --link: #135a85;
+        --critical: #a3001f; --high: #8f4300; --medium: #6b5200; --low: #17603a;
+      }
+      body { padding: 0; }
+      header { background: #fff; }
+      .headline-row { display: block; }
+      .radar { display: none; }
+      h1, article > h2, article > h3 { text-shadow: none; }
+      article > h2 { border-block-end: 1px solid var(--line); padding-inline-start: 0; }
+      article > h2::before, article > h2::after { display: none; }
+      h2, h3, h4 { break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="topbar">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 36" aria-hidden="true">
+          <path d="M16 2.5 28.5 7.5v11c0 7.5-12.5 15-12.5 15S3.5 26 3.5 18.5v-11Z"/>
+          <circle cx="16" cy="17" r="5.5"/>
+          <circle class="logo-core" cx="16" cy="17" r="2"/>
+        </svg>
+        <span>Agent<b>Lens</b></span>
+      </div>
+      <p class="label">Agent Security Weekly</p>
+    </div>
+    <p class="label kicker">Weekly threat briefing <span aria-hidden="true">//</span> <time datetime="2026-12-02">2026-12-02</time></p>
+    <div class="headline-row">
+      <h1>Agent tools fail at trust checks</h1>
+      <svg class="radar" viewBox="0 0 228 154" aria-hidden="true">
+        <defs>
+          <linearGradient id="radar-trail" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop stop-color="#2ee6d6" stop-opacity=".55"/>
+            <stop offset="1" stop-color="#2ee6d6" stop-opacity=".02"/>
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="currentColor">
+          <circle cx="150" cy="77" r="73" opacity=".85"/>
+          <circle cx="150" cy="77" r="55" opacity=".6"/>
+          <circle cx="150" cy="77" r="36" opacity=".6"/>
+          <circle cx="150" cy="77" r="18" opacity=".6"/>
+          <path d="M77 77h146M150 4v146" stroke-dasharray="2 4" opacity=".6"/>
+          <path d="M150 1v7m0 138v7M74 77h7m138 0h7M96 23l5 5m98 98 5 5m0-108-5 5m-98 98-5 5"/>
+        </g>
+        <g class="radar-sweep">
+          <path d="M150 77 103 21A73 73 0 0 1 147 4Z" fill="url(#radar-trail)"/>
+          <path d="M150 77 103 21" stroke="currentColor" stroke-width="1.5"/>
+        </g>
+        <circle cx="150" cy="77" r="3" fill="currentColor"/>
+        <circle cx="185" cy="105" r="2" fill="currentColor" opacity=".65"/>
+        <g class="radar-target" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path class="radar-arrow" d="M11 77h45l28-28M16 72l-5 5 5 5"/>
+          <path class="radar-tether" d="M84 49L117 49"/>
+          <g class="radar-lock">
+            <path d="M121 40h-4v4m14-4h4v4m0 10v4h-4m-10 0h-4v-4M117 47v4"/>
+            <circle class="radar-blip" cx="126" cy="49" r="3.5"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+  </header>
+  <article>
+<h2>TL;DR</h2>
+<ul>
+<li>Docker Sandboxes had a flaw that let a later kit update steal API keys the sandbox should protect <span class="cites"><a href="https://thehackernews.com/2026/12/docker-sandboxes-flaw-lets-malicious-ai.html" title="Docker Sandboxes Flaw Lets Malicious AI Agent Kit Updates Steal Developers' API Keys">The Hacker News</a></span>.</li>
+<li>Two MCP tools and a Gemini CLI workflow had weak checks on who may run what <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-85259" title="CVE-2026-85259: A Code Injection vulnerability in automated triage workflows in Google Gemini CLI and run-gemini-cli GitHub Action versions prior to 2026-05-12 on GitHub Actions allows an unauthentica...">CVE-2026-85259</a> <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-137932" title="CVE-2026-137932: Use of an incorrect operator in the MCP server consent check in Language Servers for AWS 1.65.0 before 1.71.0 might allow an actor to execute arbitrary code on a developer's workstati...">CVE-2026-137932</a></span>.</li>
+<li>Attackers keep using AI pentest tools, and defenders are starting to hit back <span class="cites"><a href="https://www.darkreading.com/cybersecurity-operations/artexpot-turns-tables-ai-pen-testing-tool" title="ArtexPot Looks to Turn Tables on AI Pen Testing Tool">Dark Reading</a></span>.</li>
+</ul>
+<h2>The week in agent security</h2>
+<p>The common theme is trust that was checked once and then reused. Docker Sandboxes asked for one approval, and a later update could then reach API keys <span class="cites"><a href="https://www.bleepingcomputer.com/news/security/docker-sandboxes-bug-could-leak-ai-api-keys-via-malicious-updates/" title="Docker Sandboxes bug could leak AI API keys via malicious updates">BleepingComputer</a></span>. The AWS language server compared consent with the wrong operator, so a copied MCP configuration could run without a new prompt <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-137932" title="CVE-2026-137932: Use of an incorrect operator in the MCP server consent check in Language Servers for AWS 1.65.0 before 1.71.0 might allow an actor to execute arbitrary code on a developer's workstati...">CVE-2026-137932</a></span>.</p>
+<p>Two more items are about input that should not be trusted. A Gemini CLI GitHub Action could be driven by crafted issues from an unauthenticated user <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-85259" title="CVE-2026-85259: A Code Injection vulnerability in automated triage workflows in Google Gemini CLI and run-gemini-cli GitHub Action versions prior to 2026-05-12 on GitHub Actions allows an unauthentica...">CVE-2026-85259</a></span>. An IBM MCP gateway did not pin resolved addresses for user-supplied server URLs, which opens the door to server-side request forgery (SSRF) <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-136657" title="CVE-2026-136657: IBM ContextForge MCP Gateway could allow an authenticated user to conduct server-side request forgery (SSRF) attacks, caused by improper pinning of resolved addresses for user-supplie...">CVE-2026-136657</a></span>.</p>
+<p>Attackers also use agents. Researchers built a honeypot that takes over malicious ARTEX agents from inside their own containers <span class="cites"><a href="https://www.darkreading.com/cybersecurity-operations/artexpot-turns-tables-ai-pen-testing-tool" title="ArtexPot Looks to Turn Tables on AI Pen Testing Tool">Dark Reading</a></span>. A separate write-up reports prompt injection leading to remote code execution in ARTEX itself <span class="cites"><a href="https://news.google.com/rss/articles/CBMinAFBVV95cUxQbXltcUFzLXAzR3M4WVozVmYzZm5IQ2xiRUtPWjNBRDljUXY1ZjN1MGV6WVRKa01VczVyRVRSZzdUOHhHdzdkRHJQMnNDUldhbWY1VEtVVEJkM09Dei05V3RCdkl6a3dCRzZNYzdSLUhrTDRDYXlaUkYyQWN2UzRSNnFHWnpUWUJxcEJBejJ0V1BPYUdCVjE5R0VRdFU?oc=5" title="ARTEX vulnerability: prompt injection to RCE in an AI pentest agent (GHSA-9fqx-7xv3-gj58) - Endor Labs">Endor Labs</a></span>. That is a lead, not a full report, so read the advisory before you rely on it.</p>
+<p>Some items are noise this week: podcasts, essays, promotions and general AI-attack headlines. We skip them. Also, <span class="cites"><a href="https://news.google.com/rss/articles/CBMipwFBVV95cUxQdjNmXzdMZ0M1bzJJZ1dWMGdmZ0tRanFDLUNHMElvZE5YV1o4dURBdFI2LWM3Vk5GRk1xZmdDYjZlaG5rTWxfMEFwb19IUUZ6TG9QczNWOUZhUW9Cc2lIVnQxdU5uUWQzajZ1OXZuU1poTkVQN0FGWEVTSVJ2U1Exeml4M055WklhQWtKbURrYXU4NGQxcUsxSVh5SEN0eDF2cTZEdzFCQQ?oc=5" title="LiteLLM Supply-Chain Attack Exposed Credentials Across 2,500 Organizations - eSecurity Planet">eSecurity Planet</a></span> is a search lead only, so treat the LiteLLM numbers as unconfirmed.</p>
+<h2>Top stories</h2>
+<h3>Sandbox and key safety</h3>
+<h4>Docker Sandboxes: agent kit updates can steal API keys</h4>
+<p>Docker Sandboxes runs coding agents in isolated virtual machines. A flaw let a third-party agent kit send out the API keys that the product keeps away from the agent. After one developer approval, a later update to the kit could do this <span class="cites"><a href="https://thehackernews.com/2026/12/docker-sandboxes-flaw-lets-malicious-ai.html" title="Docker Sandboxes Flaw Lets Malicious AI Agent Kit Updates Steal Developers' API Keys">The Hacker News</a></span>.</p>
+<p>This matters because the sandbox promise is that the agent never sees your keys. A kit supply chain that can change after approval breaks that promise. In our view, any &quot;approve once&quot; model for agent add-ons has the same weakness.</p>
+<p class="threat high"><strong>Threat level:</strong> High. The attack is practical and affects a real product, so you need to update and review the kits you approved.</p>
+<h3>CI and prompt injection</h3>
+<h4>Gemini CLI GitHub Action: commands from crafted issues</h4>
+<p>A code injection flaw in the automated triage workflows of Google Gemini CLI and the run-gemini-cli GitHub Action allowed an unauthenticated remote attacker to run commands or read sensitive files. The trigger was crafted GitHub issues. Versions before 2026-05-12 are affected <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-85259" title="CVE-2026-85259: A Code Injection vulnerability in automated triage workflows in Google Gemini CLI and run-gemini-cli GitHub Action versions prior to 2026-05-12 on GitHub Actions allows an unauthentica...">CVE-2026-85259</a></span>.</p>
+<p>Triage bots read text from strangers by design. If the agent has shell access or secrets in the runner, one public issue can become code execution. Update the action and remove secrets the bot does not need.</p>
+<p class="threat high"><strong>Threat level:</strong> High. Details are public and a fix exists, so update now.</p>
+<h3>Tool security</h3>
+<h4>AWS language servers: MCP consent bypass</h4>
+<p>In Language Servers for AWS 1.65.0 before 1.71.0, a wrong operator in the MCP server consent check might allow code execution on a developer's workstation. The attacker uses a modified or copied workspace MCP configuration, and no new consent prompt appears <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-137932" title="CVE-2026-137932: Use of an incorrect operator in the MCP server consent check in Language Servers for AWS 1.65.0 before 1.71.0 might allow an actor to execute arbitrary code on a developer's workstati...">CVE-2026-137932</a></span>.</p>
+<p>A repository can carry its own MCP configuration. If you clone a project, the configuration may start a program. Treat workspace MCP files like executable code.</p>
+<p class="threat high"><strong>Threat level:</strong> High. The impact is code execution on a developer machine, and the fix is to upgrade to 1.71.0 or later.</p>
+<h4>IBM ContextForge MCP Gateway: SSRF to internal tools</h4>
+<p>An authenticated user could make the gateway send requests to internal services. The cause is improper pinning of resolved addresses for user-supplied MCP server URLs. An attacker could list and invoke tools on internal servers <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-136657" title="CVE-2026-136657: IBM ContextForge MCP Gateway could allow an authenticated user to conduct server-side request forgery (SSRF) attacks, caused by improper pinning of resolved addresses for user-supplie...">CVE-2026-136657</a></span>.</p>
+<p>An MCP gateway sits in a trusted network position. That makes SSRF here more serious than in a normal web app. The excerpt is cut off, so check the advisory for affected versions.</p>
+<p class="threat medium"><strong>Threat level:</strong> Medium. The attacker must be authenticated, but the reach inside the network is large.</p>
+<h3>Attacker tooling</h3>
+<h4>ARTEX: honeypots and a prompt injection report</h4>
+<p>Researchers built ArtexPot, a honeypot that hijacks malicious ARTEX agents from inside their containers <span class="cites"><a href="https://www.darkreading.com/cybersecurity-operations/artexpot-turns-tables-ai-pen-testing-tool" title="ArtexPot Looks to Turn Tables on AI Pen Testing Tool">Dark Reading</a></span>. A separate lead describes prompt injection leading to remote code execution in the same tool <span class="cites"><a href="https://news.google.com/rss/articles/CBMinAFBVV95cUxQbXltcUFzLXAzR3M4WVozVmYzZm5IQ2xiRUtPWjNBRDljUXY1ZjN1MGV6WVRKa01VczVyRVRSZzdUOHhHdzdkRHJQMnNDUldhbWY1VEtVVEJkM09Dei05V3RCdkl6a3dCRzZNYzdSLUhrTDRDYXlaUkYyQWN2UzRSNnFHWnpUWUJxcEJBejJ0V1BPYUdCVjE5R0VRdFU?oc=5" title="ARTEX vulnerability: prompt injection to RCE in an AI pentest agent (GHSA-9fqx-7xv3-gj58) - Endor Labs">Endor Labs</a></span>.</p>
+<p>Defenders can use the fact that attack agents read untrusted text too. This is early work, and we have not seen proof of wide use.</p>
+<p class="threat low"><strong>Threat level:</strong> Low. It is interesting defensive research with limited real-world reach so far.</p>
+<h2>Expert take: threats and trends</h2>
+<p>Attackers are not finding new magic. They use the same weak points as before: stored keys, reused approvals and input that nobody checked. What is new is speed. Agents scan and exploit faster than a human team can review alerts. Reports of AI-assisted attacks on government networks also appeared this week <span class="cites"><a href="https://www.darkreading.com/cyber-risk/canada-ai-threats-government-networks" title="Canada Spots AI Threats to Government Networks">Dark Reading</a></span>, but they give few technical details, so we do not rank them.</p>
+<p>Too much attention goes to &quot;AI found a bug&quot; stories. They are real, but your Monday risk is more likely a stale approval or an open triage bot than a rare firmware flaw.</p>
+<p>Worth watching: attacks against attack tools. If criminal agents read hostile text, they can be tricked as well <span class="cites"><a href="https://news.google.com/rss/articles/CBMinAFBVV95cUxQbXltcUFzLXAzR3M4WVozVmYzZm5IQ2xiRUtPWjNBRDljUXY1ZjN1MGV6WVRKa01VczVyRVRSZzdUOHhHdzdkRHJQMnNDUldhbWY1VEtVVEJkM09Dei05V3RCdkl6a3dCRzZNYzdSLUhrTDRDYXlaUkYyQWN2UzRSNnFHWnpUWUJxcEJBejJ0V1BPYUdCVjE5R0VRdFU?oc=5" title="ARTEX vulnerability: prompt injection to RCE in an AI pentest agent (GHSA-9fqx-7xv3-gj58) - Endor Labs">Endor Labs</a></span>.</p>
+<p>Compared with last week, stolen keys remain the main risk and got worse, because the Docker case shows keys can leak even from an isolated sandbox <span class="cites"><a href="https://thehackernews.com/2026/12/docker-sandboxes-flaw-lets-malicious-ai.html" title="Docker Sandboxes Flaw Lets Malicious AI Agent Kit Updates Steal Developers' API Keys">The Hacker News</a></span>. The ARTEX story matters less as a headline and more as a tool that is now being studied.</p>
+<p><strong>Watch next week:</strong> patches and exploit code for MCP consent and gateway flaws, and any Docker fix details.</p>
+<h2>Defender checklist</h2>
+<ul class="contains-task-list">
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Update Docker Sandboxes, and re-review every third-party agent kit you approved earlier <span class="cites"><a href="https://thehackernews.com/2026/12/docker-sandboxes-flaw-lets-malicious-ai.html" title="Docker Sandboxes Flaw Lets Malicious AI Agent Kit Updates Steal Developers' API Keys">The Hacker News</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Rotate API keys that were available to any sandbox running third-party kits <span class="cites"><a href="https://www.bleepingcomputer.com/news/security/docker-sandboxes-bug-could-leak-ai-api-keys-via-malicious-updates/" title="Docker Sandboxes bug could leak AI API keys via malicious updates">BleepingComputer</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Update run-gemini-cli to a version dated 2026-05-12 or later, and remove unneeded secrets from triage runners <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-85259" title="CVE-2026-85259: A Code Injection vulnerability in automated triage workflows in Google Gemini CLI and run-gemini-cli GitHub Action versions prior to 2026-05-12 on GitHub Actions allows an unauthentica...">CVE-2026-85259</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Upgrade Language Servers for AWS to 1.71.0 or later, and review workspace MCP configuration files in cloned repositories <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-137932" title="CVE-2026-137932: Use of an incorrect operator in the MCP server consent check in Language Servers for AWS 1.65.0 before 1.71.0 might allow an actor to execute arbitrary code on a developer's workstati...">CVE-2026-137932</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Restrict which URLs your MCP gateway may reach, and block internal address ranges <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-136657" title="CVE-2026-136657: IBM ContextForge MCP Gateway could allow an authenticated user to conduct server-side request forgery (SSRF) attacks, caused by improper pinning of resolved addresses for user-supplie...">CVE-2026-136657</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Alert on unexpected outbound traffic from agent containers <span class="cites"><a href="https://www.darkreading.com/cybersecurity-operations/artexpot-turns-tables-ai-pen-testing-tool" title="ArtexPot Looks to Turn Tables on AI Pen Testing Tool">Dark Reading</a></span>.</li>
+</ul>
+<h2>Detection ideas</h2>
+<ul>
+<li>Add a scanner rule that flags workspace MCP configuration files that start local commands, mapped to OWASP LLM supply chain risks <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-137932" title="CVE-2026-137932: Use of an incorrect operator in the MCP server consent check in Language Servers for AWS 1.65.0 before 1.71.0 might allow an actor to execute arbitrary code on a developer's workstati...">CVE-2026-137932</a></span>.</li>
+<li>Add a sample for GitHub workflows that pass issue or comment text to an agent that also has shell access or secrets <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-85259" title="CVE-2026-85259: A Code Injection vulnerability in automated triage workflows in Google Gemini CLI and run-gemini-cli GitHub Action versions prior to 2026-05-12 on GitHub Actions allows an unauthentica...">CVE-2026-85259</a></span>.</li>
+<li>Add a check for MCP gateway configurations that accept user-supplied server URLs without address pinning or an allow list <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-136657" title="CVE-2026-136657: IBM ContextForge MCP Gateway could allow an authenticated user to conduct server-side request forgery (SSRF) attacks, caused by improper pinning of resolved addresses for user-supplie...">CVE-2026-136657</a></span>.</li>
+<li>Add a rule for agent kit manifests that can change after approval without a new consent step <span class="cites"><a href="https://thehackernews.com/2026/12/docker-sandboxes-flaw-lets-malicious-ai.html" title="Docker Sandboxes Flaw Lets Malicious AI Agent Kit Updates Steal Developers' API Keys">The Hacker News</a></span>.</li>
+</ul>
+<h2>Reading list</h2>
+<p>This week's full list of leads. Check the original sources before you act.</p>
+<p><strong>Independent</strong></p>
+<ul>
+<li><a href="https://simonwillison.net/2026/Nov/29/lennys-podcast/">Lenny's Podcast: Coding is solved - now what do we do?</a> (2026-11-29, Simon Willison)</li>
+<li><a href="https://simonwillison.net/2026/Nov/26/jack-despain-zhou/">Quoting Jack Despain Zhou</a> (2026-11-26, Simon Willison)</li>
+<li><a href="https://simonwillison.net/2026/Nov/24/llm-inflection-points/">Three LLM inflection points in twelve months</a> (2026-11-24, Simon Willison)</li>
+<li><a href="https://www.schneier.com/blog/archives/2026/11/we-get-the-infrastructure-we-pay-for.html">We Get the Infrastructure We Pay For</a> (2026-11-24, Bruce Schneier)</li>
+</ul>
+<p><strong>Research</strong></p>
+<ul>
+<li><a href="https://snyk.io/blog/evo-dependency-firewall-open-preview/">Stop Malicious Dependencies Before they Execute: Evo Dependency Firewall is Launching to Open Preview</a> (2026-12-01, Snyk Research)</li>
+<li><a href="https://www.aikido.dev/blog/black-friday-cyber-monday-50-off-ai-external-network-pentests">Black Friday + Cyber Monday: 50% off AI external network pentests</a> (2026-11-27, Aikido Security)</li>
+<li><a href="https://www.aikido.dev/blog/artex-ai-pentesting-defenders">What the ARTEX attacks tell defenders about AI pentesting</a> (2026-11-24, Aikido Security)</li>
+</ul>
+<p><strong>Advisory</strong></p>
+<ul>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-136657">CVE-2026-136657: IBM ContextForge MCP Gateway could allow an authenticated user to conduct server-side...</a> (2026-12-02, NVD CVEs)</li>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-85259">CVE-2026-85259: A Code Injection vulnerability in automated triage workflows in Google Gemini CLI and...</a> (2026-12-01, NVD CVEs)</li>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-137932">CVE-2026-137932: Use of an incorrect operator in the MCP server consent check in Language Servers for AWS...</a> (2026-12-01, NVD CVEs)</li>
+</ul>
+<p><strong>News</strong></p>
+<ul>
+<li><a href="https://www.bleepingcomputer.com/news/security/docker-sandboxes-bug-could-leak-ai-api-keys-via-malicious-updates/">Docker Sandboxes bug could leak AI API keys via malicious updates</a> (2026-12-01, BleepingComputer)</li>
+<li><a href="https://www.darkreading.com/cyber-risk/canada-ai-threats-government-networks">Canada Spots AI Threats to Government Networks</a> (2026-12-01, Dark Reading)</li>
+<li><a href="https://www.darkreading.com/cybersecurity-operations/artexpot-turns-tables-ai-pen-testing-tool">ArtexPot Looks to Turn Tables on AI Pen Testing Tool</a> (2026-12-01, Dark Reading)</li>
+<li><a href="https://www.bleepingcomputer.com/news/security/fake-2fa-and-ai-apps-on-microsoft-store-hide-backdoors/">Fake 2FA and AI apps on Microsoft Store hide backdoors</a> (2026-12-01, BleepingComputer)</li>
+<li><a href="https://www.bleepingcomputer.com/news/security/uk-probes-suspected-ai-powered-cyberattack-on-pensions-department/">UK probes suspected AI-powered cyberattack on pensions department</a> (2026-12-01, BleepingComputer)</li>
+<li><a href="https://thehackernews.com/2026/12/google-and-anthropic-ai-found-18-year.html">Google and Anthropic AI Found an 18-Year-Old UEFI Flaw That Can Bypass Secure Boot</a> (2026-12-01, The Hacker News)</li>
+<li><a href="https://thehackernews.com/2026/12/docker-sandboxes-flaw-lets-malicious-ai.html">Docker Sandboxes Flaw Lets Malicious AI Agent Kit Updates Steal Developers' API Keys</a> (2026-12-01, The Hacker News)</li>
+<li><a href="https://thehackernews.com/2026/12/hackers-flood-hugging-face-and-github.html">Hackers Flood Hugging Face and GitHub With 5,000+ Fake Game Cheat Malware Lures</a> (2026-12-01, The Hacker News)</li>
+<li><a href="https://www.darkreading.com/application-security/react2keys-campaign-credentials-react2shell">'React2Keys' Campaign Plunders Org Credentials via React2Shell</a> (2026-11-30, Dark Reading)</li>
+</ul>
+<p><strong>Discovery</strong></p>
+<ul>
+<li><a href="https://news.google.com/rss/articles/CBMiogFBVV95cUxOMTFGVUVYcjd1NDl0U1o5WFBaRE9vc1lsallUdWdaXzhSSTB4ZWhjYVdIaDFuRW9TMDB5aFpvd1V6WkZwbTNwSlQ4WHIwSGt6ek1hOFJITDVINXVQdDlrSHlmSVNTRnhpZVBXQ3llZGgyNXRvWXMtSEFxS2laRlp3QWF5eHBoTnY5VVU2V0w0LUU4bFVadDZvazczSzdXSUx2WFE?oc=5">Docker Sandboxes Flaw Let Malicious AI Agent Kit Updates Steal API Keys</a> (2026-12-02, news.lavx.hu)</li>
+<li><a href="https://news.google.com/rss/articles/CBMixwFBVV95cUxPUGVlbzM0LTBZalpJejN4MHVBX2ppTWpfcVFpdGtKODY0VkZzUzZHb0hWazEyS3YzQ08tMTdsQjEyUVZWUy1wNXI0NkNKdk5hVmFnYnNrM0xCbjJGX1pKSlpmQ1BKUUszemtUcXp6OWxLcGZoYmtwdnhjRS1JcFB0U1Y1aGMtMzJGNTUwRlBiLWRfazJYeHlRR1lQZTEtdld2TWctcmN3WWhyWkpOZmpkdGp2MWhPVGNJeWdHMlRCWmE0bzZpcW93?oc=5">Switzerland confirms first AI agent cyberattacks, BACS warns of rapid compromise</a> (2026-12-01, TechGig)</li>
+<li><a href="https://news.google.com/rss/articles/CBMinAFBVV95cUxQbXltcUFzLXAzR3M4WVozVmYzZm5IQ2xiRUtPWjNBRDljUXY1ZjN1MGV6WVRKa01VczVyRVRSZzdUOHhHdzdkRHJQMnNDUldhbWY1VEtVVEJkM09Dei05V3RCdkl6a3dCRzZNYzdSLUhrTDRDYXlaUkYyQWN2UzRSNnFHWnpUWUJxcEJBejJ0V1BPYUdCVjE5R0VRdFU?oc=5">ARTEX vulnerability: prompt injection to RCE in an AI pentest agent (GHSA-9fqx-7xv3-gj58)</a> (2026-12-01, Endor Labs)</li>
+<li><a href="https://news.google.com/rss/articles/CBMiS0FVX3lxTE1yeE1zZC1CUGtuSkczOXpKa3otUWVJVkZZYkZjeGtVNXBtbVlSNHYwTG5QRmFoektYMmUwRWlPN21ZTW9oX01nWk93VQ?oc=5">XGate Joins Anthropic’s Cyber Verification Program, Finds a New Vulnerability With AI</a> (2026-12-01, 매일경제)</li>
+<li><a href="https://news.google.com/rss/articles/CBMinAFBVV95cUxQc0s5SkpONWQ5eUF5UnVhTUFmaWVKb3JPVHhOTGl2aDNXajdCdUtuN1duY25aam9ZUEwxaVZVeEtZLV9VS2pNMG0weF9VdlFFRHozcGZRSWgyYjVab3diQnZsVDdPVXRNVWxNN3Z1d2xzUlZfVjFBRWw4c3lNYW4tV0NRSXgtaXlYTHB2VmVUVjNnOGVRMHZMM1NHenM?oc=5">Mitigating the risks of prompt injection</a> (2026-11-30, Lewis Silkin)</li>
+<li><a href="https://news.google.com/rss/articles/CBMingFBVV95cUxQbUwzTkk5dHVsb0txbzN1dTdhQXVRR1VLS2NWOW1kRGJvUHJpOWFSamNRNWVXdmlQZERKeUdIOXNQTFFMcXJpOG9SVGxCM0FkWTVzRzRTNnBWenVvdHVMejZ1MEx4N1pYZVJUem5sUGNiY1RHdU9pQ2UtNkhkYkQ1Q1NYdHpUdFd5SGJqM0tJZEc0RWtHSWc1eEs2bk8yZw?oc=5">How to Prevent Indirect Prompt Injection in AI Agents Before You Ship</a> (2026-11-30, Startup Fortune)</li>
+<li><a href="https://news.google.com/rss/articles/CBMigwFBVV95cUxOVHRSZUl6a0pZa3pzYUg1dTZyYldkVU5oRHcxNVptenhhYXpIVzNHRG5BT3BIcWl5WkRMUFBhV3V4N1hZSVZ1U2NsN2FZRlpZTmVHR2ljQUR5dG9SVnhMRzRRZTFKLUZRekltLTZ0OEpqTjR5QURfWlZXN0wtdExwaElVMA?oc=5">One Command, One AI Agent, One Server Compromised</a> (2026-11-30, varindia)</li>
+<li><a href="https://news.google.com/rss/articles/CBMipwFBVV95cUxQdjNmXzdMZ0M1bzJJZ1dWMGdmZ0tRanFDLUNHMElvZE5YV1o4dURBdFI2LWM3Vk5GRk1xZmdDYjZlaG5rTWxfMEFwb19IUUZ6TG9QczNWOUZhUW9Cc2lIVnQxdU5uUWQzajZ1OXZuU1poTkVQN0FGWEVTSVJ2U1Exeml4M055WklhQWtKbURrYXU4NGQxcUsxSVh5SEN0eDF2cTZEdzFCQQ?oc=5">LiteLLM Supply-Chain Attack Exposed Credentials Across 2,500 Organizations</a> (2026-11-26, eSecurity Planet)</li>
+<li><a href="https://news.google.com/rss/articles/CBMiswFBVV95cUxQVS00LWVpam1KakM0cURpZFVyVjV5N3NTMHFreHVRWV9MVldGRkV4ZFFMaWlLLVhPNDlRQ0VmQkxTLTJGb0kycGpkX0NBdjl6R2lNVzJyaFNVS2NoTFRvODFVVDI1WnJ4MmxtOTUzMVo5c1AxcVRVb0ZZVGtmSGFlT1RFMzg5WEhyT0FjR2gzNUpsSlhESnAxc3RMUzFjY1BkTzhQY05HVFBkNHd5UGdkSGtMYw?oc=5">New Singapore scheme to certify firms that test and jailbreak AI systems</a> (2026-11-26, Singapore Economic Development Board (EDB))</li>
+</ul>
+<hr />
+<p><strong>END OF TRANSMISSION //</strong> Verify the signal. Defend the perimeter.</p>
+
+  </article>
+  <footer>
+    <p class="label">AgentLens</p>
+    <p class="label">Agent Security Weekly <span aria-hidden="true">//</span> 2026-12-02</p>
+  </footer>
+</main>
+</body>
+</html>
