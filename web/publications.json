@@ -10,13 +10,7 @@
       "issue": 25,
       "title": "AI agents speed up real attacks",
       "date": "2026-11-25",
-      "summary": "This week's top agent security stories and practical steps for defenders."
-    },
-    {
-      "issue": 28,
-      "title": "Agent tools fail at trust checks",
-      "date": "2026-12-02",
-      "summary": "This week's top agent security stories and practical steps for defenders."
+      "summary": "Attackers are using AI agents to go from a new flaw to full access in minutes. Three AI hosting providers lost customer prompts for months, and LiteLLM servers are under attack. New MCP and agent-platform CVEs show local tools that web pages or attackers can still reach."
     }
   ],
   "news": [

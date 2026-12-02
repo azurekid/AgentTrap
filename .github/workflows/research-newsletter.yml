@@ -43,6 +43,7 @@ jobs:
       issue: ${{ steps.issue.outputs.number }}
       title: ${{ steps.write.outputs.title }}
       date: ${{ steps.write.outputs.date }}
+      summary: ${{ steps.write.outputs.summary }}
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
@@ -92,8 +93,9 @@ jobs:
         run: |
           day=$(TZ=Europe/Amsterdam date +%F)
           python tools/write_newsletter.py --date "$day" --report report.md --previous previous.md \
-            --title-out title.txt --html-out newsletter.html > newsletter.md
-          printf 'date=%s\ntitle=%s\n' "$day" "$(cat title.txt)" >> "$GITHUB_OUTPUT"
+            --title-out title.txt --summary-out summary.txt --html-out newsletter.html > newsletter.md
+          printf 'date=%s\ntitle=%s\nsummary=%s\n' "$day" "$(cat title.txt)" \
+            "$(tr -d '\r\n' < summary.txt)" >> "$GITHUB_OUTPUT"
       - name: Upload Markdown edition
         id: markdown
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -163,8 +165,9 @@ jobs:
           ISSUE: ${{ needs.newsletter.outputs.issue }}
           TITLE: ${{ needs.newsletter.outputs.title }}
           EDITION_DATE: ${{ needs.newsletter.outputs.date }}
+          SUMMARY: ${{ needs.newsletter.outputs.summary }}
         run: |
-          python tools/publish_newsletter.py -- "$ISSUE" "$TITLE" "$EDITION_DATE" \
+          python tools/publish_newsletter.py --summary="$SUMMARY" -- "$ISSUE" "$TITLE" "$EDITION_DATE" \
             "$RUNNER_TEMP/agentlens-newsletter/newsletter.html"
           git add -- web/publications.json "web/static/newsletter-issue-$ISSUE.html"
           if ! git diff --cached --quiet; then

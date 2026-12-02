@@ -47,13 +47,16 @@ class NewsletterModelTests(unittest.TestCase):
             report.write_text("### Research\n- [ ] Example (2026-11-12) - Source\n"
                               "  https://example.test/article\n", encoding="utf-8")
             output = io.StringIO()
-            args = ["write_newsletter.py", "--report", str(report), "--title-out", str(title)]
+            summary = Path(directory) / "summary.txt"
+            args = ["write_newsletter.py", "--report", str(report), "--title-out", str(title),
+                    "--summary-out", str(summary)]
             with patch.object(sys, "argv", args), \
                     patch.object(write_newsletter, "call_model", return_value="# Headline\nSee [S1].") as model, \
                     redirect_stdout(output):
                 self.assertEqual(write_newsletter.main(), 0)
             self.assertEqual(len(model.call_args.args[0]), 2)
             self.assertEqual(title.read_text(encoding="utf-8"), "Headline")
+            self.assertEqual(summary.read_text(encoding="utf-8"), "See.")
             self.assertIn('See ([Source](https://example.test/article "Example")).', output.getvalue())
             self.assertIn("- [Example](https://example.test/article) (2026-11-12, Source)", output.getvalue())
             self.assertNotIn("[S1]", output.getvalue())
@@ -113,11 +116,13 @@ class NewsletterModelTests(unittest.TestCase):
             headline = title.read_text(encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "does not match"):
                 publish_newsletter.publish(web, 25, headline, date(2026, 11, 19), html_text)
-            publish_newsletter.publish(web, 25, headline, day, html_text)
-            publish_newsletter.publish(web, 25, headline, day, html_text)
+            publish_newsletter.publish(web, 25, headline, day, html_text, "See the report.")
+            publish_newsletter.publish(web, 25, headline, day, html_text, "See the report.")
             snapshot = static / "newsletter-issue-25.html"
             with self.assertRaisesRegex(ValueError, "Refusing to overwrite"):
-                publish_newsletter.publish(web, 25, headline, day, html_text + "\n")
+                publish_newsletter.publish(web, 25, headline, day, html_text + "\n", "See the report.")
+            with self.assertRaisesRegex(ValueError, "Refusing to overwrite"):
+                publish_newsletter.publish(web, 25, headline, day, html_text, "A different recap.")
             self.assertEqual(snapshot.read_text(encoding="utf-8"), html_text)
             saved = json.loads(manifest.read_text(encoding="utf-8"))
             self.assertEqual(saved["news"], [news])
@@ -125,6 +130,36 @@ class NewsletterModelTests(unittest.TestCase):
             self.assertEqual(len(saved["editions"]), 2)
             self.assertEqual(saved["editions"][1]["date"], day.isoformat())
             self.assertEqual(saved["editions"][1]["title"], headline)
+            self.assertEqual(saved["editions"][1]["summary"], "See the report.")
+
+    def test_publish_without_summary_uses_default(self):
+        with tempfile.TemporaryDirectory() as directory:
+            web = Path(directory)
+            (web / "static").mkdir()
+            (web / "publications.json").write_text('{"editions": [], "news": []}', encoding="utf-8")
+            html_text = '<h1>Headline</h1><time datetime="2026-11-18">'
+            publish_newsletter.publish(web, 3, "Headline", date(2026, 11, 18), html_text, " \n ")
+            saved = json.loads((web / "publications.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["editions"][0]["summary"], publish_newsletter.DEFAULT_SUMMARY)
+
+    def test_recap_uses_tldr_without_citations_or_markup(self):
+        items = write_newsletter.parse_report(
+            "### Research\n- [ ] Example (2026-11-12) - Source\n  https://example.test/a(b)\n")
+        narrative = write_newsletter.sanitise(
+            "# Headline\n\n**TL;DR**\n\n- Attackers use **AI agents** to move fast ([S1]).\n"
+            "- LiteLLM servers are `under attack` [S1]\n- Check #12 and @team\n\n"
+            "## The week in agent security\n\nLonger text.\n", items)
+        self.assertEqual(write_newsletter.recap(narrative),
+                         "Attackers use AI agents to move fast. LiteLLM servers are under attack. Check #12 and @team.")
+
+    def test_recap_falls_back_and_stays_short(self):
+        self.assertEqual(write_newsletter.recap("# Headline\n\n## Section\n\nFirst paragraph here\n\nSecond."),
+                         "First paragraph here.")
+        self.assertEqual(write_newsletter.recap("# Headline\n"), write_newsletter.DEFAULT_SUMMARY)
+        long = "**TL;DR**\n\n" + "".join(f"- Sentence number {n} about agent security risks.\n" for n in range(20))
+        text = write_newsletter.recap(long)
+        self.assertLessEqual(len(text), write_newsletter.MAX_SUMMARY)
+        self.assertTrue(text.endswith("risks."))
 
     def test_long_headline_breaks_at_a_word_boundary(self):
         text = "# Stolen keys show why coding agents need tighter permissions"

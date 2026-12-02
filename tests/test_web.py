@@ -1115,9 +1115,32 @@ def test_newsletter_share_links_encode_each_edition(client, monkeypatch, tmp_pat
         assert links[label].scheme == "https"
         assert (links[label].netloc, links[label].path) == (host, path)
     assert parse_qs(links["LinkedIn"].query) == {"url": [url]}
-    assert parse_qs(links["X"].query) == {"text": [edition.title], "url": [url]}
+    assert parse_qs(links["X"].query) == {"text": [f"{edition.title}\n\nA & B"], "url": [url]}
     for label in ("WhatsApp", "Bluesky"):
-        assert parse_qs(links[label].query) == {"text": [f"{edition.title}\n{url}"]}
+        assert parse_qs(links[label].query) == {"text": [f"{edition.title}\n\nA & B\n\n{url}"]}
+
+
+def test_newsletter_share_text_fits_post_limits(client, monkeypatch, tmp_path):
+    publishing = app_module.publications
+    snapshot = tmp_path / "edition.html"
+    snapshot.write_text("<html><head><style></style></head><body><main></main></body></html>", encoding="utf-8")
+    recap = " ".join(f"Story {n} shows why agents need tighter permissions this week." for n in range(1, 8))
+    edition = publishing.Edition(issue=7, title="Stolen keys put agents at risk", date="2026-11-25", summary=recap)
+    monkeypatch.setattr(publishing, "CATALOG", publishing.Catalog(editions=[edition], news=[]))
+    monkeypatch.setattr(publishing, "SNAPSHOTS", {edition.path: (snapshot, b"'sha256-test'")})
+    page = client.get(edition.path).text
+    nav = page.split('<nav class="newsletter-share"', 1)[1].split("</nav>", 1)[0]
+    queries = {label: parse_qs(urlsplit(unescape(href)).query) for href, label in re.findall(
+        r'<a href="([^"]+)"[^>]*><svg aria-hidden="true"[^>]*>.*?</svg>([^<]+)</a>', nav)}
+    url = f"{publishing.SITE}{edition.path}"
+    assert queries["WhatsApp"]["text"] == [f"{edition.title}\n\n{recap}\n\n{url}"]
+    x_text, = queries["X"]["text"]
+    assert len(x_text) + 1 + 23 <= 280
+    bluesky, = queries["Bluesky"]["text"]
+    assert len(bluesky) <= 300 and bluesky.endswith(f"\n\n{url}")
+    for text in (x_text, bluesky):
+        assert text.startswith(f"{edition.title}\n\nStory 1 shows")
+        assert text.split("\n\n")[1].endswith("this week.")
 
 
 @pytest.mark.parametrize("summary", ["A", "A" * 99, "A" * 100])

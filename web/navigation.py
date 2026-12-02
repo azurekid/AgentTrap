@@ -6,6 +6,8 @@ from urllib.parse import urlencode
 STATIC = Path(__file__).resolve().parent / "static"
 HEADER = Template((STATIC / "site-header.html").read_text(encoding="utf-8"))
 SHARE = Template((STATIC / "newsletter-share.html").read_text(encoding="utf-8"))
+X_LIMIT, X_URL_LENGTH = 280, 23  # X counts every link as 23 characters.
+BLUESKY_LIMIT = 300
 DESTINATIONS = ("/#scanner", "/news", "/newsletter", "/fingerprints", "/coverage", "/samples", "/sources")
 
 
@@ -21,11 +23,33 @@ def render_static_page(name: str, current: str = "") -> str:
     return page.replace("<!-- site-header -->", render_header(current), 1)
 
 
+def shorten(text: str, limit: int) -> str:
+    """Cut text to at most limit characters, at a sentence end if possible, else at a word."""
+    if len(text) <= limit:
+        return text
+    if limit < 4:
+        return ""
+    cut = text[:limit + 1]
+    end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+    if end > 0:
+        return cut[:end + 1]
+    return text[:limit - 3].rsplit(" ", 1)[0].rstrip(" .,;:-") + "..."
+
+
+def share_text(title: str, recap: str, limit: int | None = None, url: str = "") -> str:
+    """Headline and recap, with the URL last when given, kept within a platform's post limit."""
+    tail = f"\n\n{url}" if url else ""
+    if limit is not None:
+        recap = shorten(recap, limit - len(title) - len(tail) - 2)
+    return "\n\n".join(part for part in (title, recap) if part) + tail
+
+
 def render_edition(
     snapshot: Path, sidebar: str, *, title: str, description: str, url: str, image_url: str
 ) -> str:
     page = snapshot.read_text(encoding="utf-8")
-    description = description.strip() + " Every article is read by a human before it is shared."
+    recap = " ".join(description.split())
+    description = recap + " Every article is read by a human before it is shared."
     if len(description) < 100:
         description += (
             " Explore Agent Security Weekly for AI agent security research, emerging threats, "
@@ -50,12 +74,16 @@ def render_edition(
         f'<meta name="twitter:description" content="{escape(description, quote=True)}">',
         f'<meta name="twitter:image" content="{escape(image_url, quote=True)}">',
     ))
-    share_text = f"{title}\n{url}"
+    # LinkedIn's share link only takes a URL; its post preview reads the og: tags above.
     share_links = {
         "linkedin": "https://www.linkedin.com/sharing/share-offsite/?" + urlencode({"url": url}),
-        "whatsapp": "https://api.whatsapp.com/send?" + urlencode({"text": share_text}),
-        "x": "https://twitter.com/intent/tweet?" + urlencode({"text": title, "url": url}),
-        "bluesky": "https://bsky.app/intent/compose?" + urlencode({"text": share_text}),
+        "whatsapp": "https://api.whatsapp.com/send?" + urlencode({"text": share_text(title, recap, url=url)}),
+        "x": "https://twitter.com/intent/tweet?" + urlencode({
+            "text": share_text(title, recap, X_LIMIT - X_URL_LENGTH - 1), "url": url,
+        }),
+        "bluesky": "https://bsky.app/intent/compose?" + urlencode({
+            "text": share_text(title, recap, BLUESKY_LIMIT, url),
+        }),
     }
     share = SHARE.substitute({key: escape(link, quote=True) for key, link in share_links.items()})
     return page.replace(

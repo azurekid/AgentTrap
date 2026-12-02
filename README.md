@@ -637,6 +637,10 @@ Old single-page anchors `/#coverage` and `/#samples` redirect to their pages. Th
 Newsletter editions include sharing links for LinkedIn, WhatsApp, X and Bluesky. Sharing
 links and preview metadata use `https://agentlens.fyi` by default; set
 `AGENTLENS_SITE_URL` to a different public base URL for other deployments.
+The newsletter workflow stores a one-line recap, built from the edition's TL;DR, as the
+edition summary. It is the preview text LinkedIn and other platforms show, and the WhatsApp,
+X and Bluesky share links add it to the post, shortened to fit X and Bluesky post limits.
+LinkedIn's share link only accepts a URL, so the person sharing writes their own post text.
 Each edition includes an AgentLens author tag and a preview description
 mentioning human review. Descriptions are at least 100 characters; short catalog
 summaries are expanded for previews only.
