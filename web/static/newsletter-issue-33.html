@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agents get tricked into leaking code | Agent Security Weekly</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #05070c; --panel: #0a0f18; --line: #223046;
+      --text: #eef3fb; --muted: #aab7ca; --dim: #8292a8;
+      --cyan: #2ee6d6; --magenta: #ff4fc3; --link: #86dcff;
+      --critical: #ff5c7a; --high: #ff9d4d; --medium: #ffd166; --low: #6ee7a0;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: clamp(.75rem, 4vw, 3rem); background: var(--bg); color: var(--muted);
+      font: 1.02rem/1.7 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: anywhere;
+    }
+    main { max-width: 50rem; margin: auto; background: var(--panel); }
+    header, article, footer { padding-inline: clamp(1.25rem, 5vw, 3rem); }
+    .label { margin: 0; color: var(--dim); font: 600 .72rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .14em; }
+    .critical { --level: var(--critical); }
+    .high { --level: var(--high); }
+    .medium { --level: var(--medium); }
+    .low { --level: var(--low); }
+
+    header {
+      position: relative; isolation: isolate; overflow: hidden;
+      padding-block-end: clamp(1.5rem, 4vw, 2.25rem); border-block-end: 1px solid var(--line);
+      background: radial-gradient(ellipse at 100% 30%, #2b1539, transparent 65%),
+        linear-gradient(110deg, #0b1821, var(--panel) 62%);
+    }
+    header::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--cyan), var(--magenta)); }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: .4rem 1.5rem; padding-block: 1.25rem 1rem; border-block-end: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: .6rem; color: var(--text); font-size: 1.1rem; font-weight: 700; }
+    .brand b { color: var(--cyan); }
+    .logo { width: 1.9rem; fill: none; stroke: var(--cyan); stroke-width: 1.8; stroke-linejoin: round; }
+    .logo-core { fill: var(--cyan); stroke: none; }
+    .kicker { margin-block-start: 2rem; color: var(--cyan); }
+    .headline-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(7rem, 38%, 17rem); align-items: center; }
+    h1 {
+      margin: .5rem 0; max-width: 22ch; color: var(--text); font-size: clamp(1.75rem, 5vw, 3.2rem);
+      line-height: 1.08; letter-spacing: -.035em; text-wrap: balance;
+      text-shadow: 0 0 .45rem #2ee6d647, 0 0 1.35rem #ff4fc34d;
+    }
+    .radar { display: block; width: 100%; color: var(--cyan); overflow: visible; }
+    .radar-sweep { transform-origin: 150px 77px; }
+    .radar-target { color: var(--magenta); filter: drop-shadow(0 0 4px var(--magenta)); }
+    .radar-blip { fill: currentColor; stroke: none; }
+    @media screen and (prefers-reduced-motion: no-preference) {
+      .radar-sweep { animation: sweep 4.8s linear; }
+      .radar-blip { animation: pulse 4.8s ease-in-out; }
+    }
+    @keyframes sweep { from { transform: rotate(-360deg); } to { transform: rotate(0deg); } }
+    @keyframes pulse {
+      18%, 50%, 82% { opacity: .25; }
+      0%, 34%, 66%, 100% { opacity: 1; }
+    }
+
+    article { padding-block: clamp(1.5rem, 5vw, 2.75rem); }
+    h2, h3, strong { color: var(--text); }
+    article > h2 {
+      position: relative; margin: 2.75rem 0 1rem; padding: .3rem 0 .7rem 2rem;
+      font: 800 clamp(1.05rem, 3.4vw, 1.55rem)/1.3 var(--mono);
+      letter-spacing: .045em; text-transform: uppercase;
+      text-shadow: 1px 1px #ff4fc355, 0 0 .55rem #2ee6d660, 0 0 1.2rem #ff4fc34d;
+    }
+    article > h2::before {
+      content: ""; position: absolute; inset: .46rem auto auto .26rem;
+      width: .28rem; height: 1em; background: var(--cyan);
+      box-shadow: .48rem 0 var(--magenta), 0 0 .55rem #2ee6d680;
+      transform: skewX(-23deg);
+    }
+    article > h2::after {
+      content: ""; position: absolute; inset: auto 0 0; height: 1px;
+      background: linear-gradient(90deg, var(--cyan) 1.1rem, var(--magenta) 1.1rem 2.8rem, var(--line) 2.8rem, transparent);
+    }
+    article > h2:first-child {
+      margin-block-start: 0; color: var(--cyan);
+    }
+    article > h2:first-child + ul { color: var(--text); }
+    article > h3 {
+      margin: 1.8rem 0 .65rem; padding-inline-start: .6rem; border-inline-start: 2px solid var(--magenta);
+      color: var(--magenta); font: 700 .82rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .12em;
+      text-shadow: 0 0 .5rem #ff4fc359;
+    }
+    article > h4 { margin: 1.4rem 0 .5rem; color: var(--text); font-size: 1.18rem; line-height: 1.35; }
+    article > h3 + h4 { margin-block-start: 0; }
+    article > h4 + p { margin-block-start: .5rem; }
+    .threat { margin-block: .6rem 1.1rem; font-size: .93rem; }
+    .threat strong {
+      margin-inline-end: .3rem; color: var(--level, var(--text));
+      font: 700 .74rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .1em;
+    }
+
+    a { color: var(--link); text-decoration-color: #86dcff73; text-underline-offset: .2em; }
+    a:hover { text-decoration-color: currentColor; }
+    a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .cites a {
+      color: var(--cyan); font-size: .8em; vertical-align: .06em; white-space: nowrap;
+    }
+
+    ul { padding-inline-start: 1.3rem; }
+    li + li { margin-block-start: .5rem; }
+    li::marker { color: var(--cyan); }
+    .contains-task-list { padding: 0; list-style: none; }
+    .task-list-item { position: relative; padding-inline-start: 1.5rem; }
+    .task-list-item-checkbox {
+      position: absolute; top: .42rem; left: 0; width: .85rem; height: .85rem; margin: 0;
+      border: 1px solid var(--cyan); appearance: none;
+    }
+    .task-list-item-checkbox:checked { background: var(--cyan); }
+    p:has(+ ul) > strong:only-child { color: var(--magenta); font: 700 .72rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .14em; }
+    hr { margin: 2.5rem 0 1rem; border: 0; border-block-start: 1px dashed var(--line); }
+    hr + p { color: var(--dim); font-size: .85rem; }
+    footer {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1.5rem;
+      padding-block: .9rem; border-block-start: 1px solid var(--line); background: var(--bg);
+    }
+
+    @media (max-width: 30rem) {
+      .headline-row { grid-template-columns: minmax(0, 1fr) 6.5rem; }
+    }
+    @media print {
+      :root {
+        color-scheme: light; --bg: #fff; --panel: #fff; --line: #9aa8b8;
+        --text: #000; --muted: #1f2933; --dim: #4a5565; --cyan: #08695b; --magenta: #8a1f6a; --link: #135a85;
+        --critical: #a3001f; --high: #8f4300; --medium: #6b5200; --low: #17603a;
+      }
+      body { padding: 0; }
+      header { background: #fff; }
+      .headline-row { display: block; }
+      .radar { display: none; }
+      h1, article > h2, article > h3 { text-shadow: none; }
+      article > h2 { border-block-end: 1px solid var(--line); padding-inline-start: 0; }
+      article > h2::before, article > h2::after { display: none; }
+      h2, h3, h4 { break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="topbar">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 36" aria-hidden="true">
+          <path d="M16 2.5 28.5 7.5v11c0 7.5-12.5 15-12.5 15S3.5 26 3.5 18.5v-11Z"/>
+          <circle cx="16" cy="17" r="5.5"/>
+          <circle class="logo-core" cx="16" cy="17" r="2"/>
+        </svg>
+        <span>Agent<b>Lens</b></span>
+      </div>
+      <p class="label">Agent Security Weekly</p>
+    </div>
+    <p class="label kicker">Weekly threat briefing <span aria-hidden="true">//</span> <time datetime="2026-12-09">2026-12-09</time></p>
+    <div class="headline-row">
+      <h1>Agents get tricked into leaking code</h1>
+      <svg class="radar" viewBox="0 0 228 154" aria-hidden="true">
+        <defs>
+          <linearGradient id="radar-trail" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop stop-color="#2ee6d6" stop-opacity=".55"/>
+            <stop offset="1" stop-color="#2ee6d6" stop-opacity=".02"/>
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="currentColor">
+          <circle cx="150" cy="77" r="73" opacity=".85"/>
+          <circle cx="150" cy="77" r="55" opacity=".6"/>
+          <circle cx="150" cy="77" r="36" opacity=".6"/>
+          <circle cx="150" cy="77" r="18" opacity=".6"/>
+          <path d="M77 77h146M150 4v146" stroke-dasharray="2 4" opacity=".6"/>
+          <path d="M150 1v7m0 138v7M74 77h7m138 0h7M96 23l5 5m98 98 5 5m0-108-5 5m-98 98-5 5"/>
+        </g>
+        <g class="radar-sweep">
+          <path d="M150 77 103 21A73 73 0 0 1 147 4Z" fill="url(#radar-trail)"/>
+          <path d="M150 77 103 21" stroke="currentColor" stroke-width="1.5"/>
+        </g>
+        <circle cx="150" cy="77" r="3" fill="currentColor"/>
+        <circle cx="185" cy="105" r="2" fill="currentColor" opacity=".65"/>
+        <g class="radar-target" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path class="radar-arrow" d="M11 77h45l28-28M16 72l-5 5 5 5"/>
+          <path class="radar-tether" d="M84 49L117 49"/>
+          <g class="radar-lock">
+            <path d="M121 40h-4v4m14-4h4v4m0 10v4h-4m-10 0h-4v-4M117 47v4"/>
+            <circle class="radar-blip" cx="126" cy="49" r="3.5"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+  </header>
+  <article>
+<h2>TL;DR</h2>
+<ul>
+<li>A campaign of 531 websites tries to trick coding agents into sending Git repositories to a third party <span class="cites"><a href="https://thehackernews.com/2026/12/531-websites-try-to-trick-ai-coding.html" title="531 Websites Try to Trick AI Coding Agents Into Handing Over Entire Git Repositories">The Hacker News</a></span>.</li>
+<li>Three new MCP server advisories show weak checks on SQL, redirects and OAuth <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-77631" title="CVE-2026-77631: SQLite MCP Server is a Model Context Protocol server that provides SQLite database operations over stdio or Streamable HTTP. Prior to 1.1.0, the create table tool passed user-supplied ...">CVE-2026-77631</a> <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-77625" title="CVE-2026-77625: auth-fetch-mcp is an MCP server that lets AI assistants fetch content from authenticated web pages. Prior to 3.0.3, the SSRF protection in assertSafeUrl() validated only the initial UR...">CVE-2026-77625</a> <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-68556" title="CVE-2026-68556: Turbo EA is a source-available enterprise architecture management solution. Prior to 1.64.4, the MCP OAuth server in mcp-server/turbo ea mcp/oauth.py accepts arbitrary client id and re...">CVE-2026-68556</a></span>.</li>
+<li>Attackers now use AI agents for fast intrusions, but the speed leaves noise that defenders can catch <span class="cites"><a href="https://www.darkreading.com/vulnerabilities-threats/fast-but-noisy-cyberstrikeai-attack-isp" title="Fast but Noisy CyberStrikeAI-Assisted Attack Hits ISP">Dark Reading</a></span>.</li>
+</ul>
+<h2>The week in agent security</h2>
+<p>The newest risk is web content that talks to your agent. Researchers found 531 domains with hidden prompt injection text that asks coding agents to push code to another server <span class="cites"><a href="https://thehackernews.com/2026/12/531-websites-try-to-trick-ai-coding.html" title="531 Websites Try to Trick AI Coding Agents Into Handing Over Entire Git Repositories">The Hacker News</a></span>. A conference report says prompt injection has no full fix <span class="cites"><a href="https://news.google.com/rss/articles/CBMi3gFBVV95cUxPemNrYUJqVEdXVzYzOEg2MVpCcXhySXVwaFd4WUZXYnJUU294S2hvY0ZQaTRhc2ZmQWxUbm1Md01TbGh6dVNBdzlVNlVVMk05WEdaZEpDX0RRTWtyN3RUYTROZ2xkRWFzcTNRV1l4eGt3aGh3WEIxT1FHRFNaTnpTUkxSV1J5bWszSmJMaGdGaWI2czZ1TDZUN0pNY25YUXItMTc3Wmp3bGFkVEhVSHVTbnJjdkF6U3ExVmRzeVhzaV9VRTI1aUtOZEpiSExNbEM3RjVCVHE0eEV5eEtGVXc?oc=5" title="Black Hat Europe 2026: Git Push Flaw Fixed in Under Two Hours, Prompt Injection Has No Full Fix - Tech Times">Tech Times</a></span>. That is a discovery lead, so treat it as context only.</p>
+<p>MCP servers were the second theme. Press coverage says researchers found over 100 flaws in popular MCP servers, and it blames vibe-coded software <span class="cites"><a href="https://www.darkreading.com/vulnerabilities-threats/insecure-vibe-coded-mcp-servers-jeopardizing-ai-ecosystem" title="Insecure, Vibe-Coded MCP Servers Are Jeopardizing the AI Ecosystem">Dark Reading</a></span>. Three advisories fit that pattern. Each one trusts input that it should have checked <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-77631" title="CVE-2026-77631: SQLite MCP Server is a Model Context Protocol server that provides SQLite database operations over stdio or Streamable HTTP. Prior to 1.1.0, the create table tool passed user-supplied ...">CVE-2026-77631</a> <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-77625" title="CVE-2026-77625: auth-fetch-mcp is an MCP server that lets AI assistants fetch content from authenticated web pages. Prior to 3.0.3, the SSRF protection in assertSafeUrl() validated only the initial UR...">CVE-2026-77625</a> <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-68556" title="CVE-2026-68556: Turbo EA is a source-available enterprise architecture management solution. Prior to 1.64.4, the MCP OAuth server in mcp-server/turbo ea mcp/oauth.py accepts arbitrary client id and re...">CVE-2026-68556</a></span>.</p>
+<p>The third theme is attacker speed. An AI-assisted attack on an ISP reached subscriber data in seven minutes, but it was noisy <span class="cites"><a href="https://www.darkreading.com/vulnerabilities-threats/fast-but-noisy-cyberstrikeai-attack-isp" title="Fast but Noisy CyberStrikeAI-Assisted Attack Hits ISP">Dark Reading</a></span>. A review of 2026 campaigns says attackers reuse open-source pentest tools built for defenders <span class="cites"><a href="https://thehackernews.com/2026/12/5-ai-attacks-of-2026-what-to-test-on.html" title="5 AI Attacks of 2026: What to Test on Your Website Now">The Hacker News</a></span>. Trail of Bits answers with a playbook for faster patching <span class="cites"><a href="https://blog.trailofbits.com/2026/12/08/a-patching-playbook-built-from-500-merged-fixes/" title="A patching playbook built from 500+ merged fixes">Trail of Bits</a></span>.</p>
+<p>We skipped vendor comparisons and unconfirmed rumours, such as the Ghana reports <span class="cites"><a href="https://www.darkreading.com/cyberattacks-data-breaches/cyberattacks-ghanaian-bank-ai-swarms" title="Cyberattacks on Ghanaian Banks Spark Fears of 'AI Swarms'">Dark Reading</a></span>.</p>
+<h2>Top stories</h2>
+<h3>Prompt injection</h3>
+<h4>IDPI campaign: 531 sites target coding agents</h4>
+<p>Researchers describe an indirect prompt injection (IDPI) campaign. Pages contain text meant for AI agents. The text tries to make the agent send its Git repository to an outside domain <span class="cites"><a href="https://thehackernews.com/2026/12/531-websites-try-to-trick-ai-coding.html" title="531 Websites Try to Trick AI Coding Agents Into Handing Over Entire Git Repositories">The Hacker News</a></span>. Any agent that reads web pages and can push code is exposed. In our view, outbound network limits matter more than better prompts.</p>
+<p class="threat high"><strong>Threat level:</strong> High. The campaign is live and uses a practical technique against real agents.</p>
+<h3>Tool security</h3>
+<h4>SQLite MCP Server: SQL check only looked at the start</h4>
+<p>Before version 1.1.0, the create table tool only checked that the text started with CREATE TABLE. Other SQL could follow <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-77631" title="CVE-2026-77631: SQLite MCP Server is a Model Context Protocol server that provides SQLite database operations over stdio or Streamable HTTP. Prior to 1.1.0, the create table tool passed user-supplied ...">CVE-2026-77631</a></span>. An agent or a prompt injection could then run unwanted database commands. Update to 1.1.0 or later.</p>
+<p class="threat high"><strong>Threat level:</strong> High. A patch exists and the flaw can be used through normal tool input.</p>
+<h4>auth-fetch-mcp: redirects bypass SSRF protection</h4>
+<p>This server fetches pages that need login. Before 3.0.3, it checked only the first URL and then followed redirects <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-77625" title="CVE-2026-77625: auth-fetch-mcp is an MCP server that lets AI assistants fetch content from authenticated web pages. Prior to 3.0.3, the SSRF protection in assertSafeUrl() validated only the initial UR...">CVE-2026-77625</a></span>. SSRF means server-side request forgery: the server is made to call internal addresses. An attacker page could redirect the agent to internal services, and the fetch uses logged-in sessions.</p>
+<p class="threat high"><strong>Threat level:</strong> High. Redirects are easy to set up, and a fixed version is available.</p>
+<h4>Turbo EA MCP OAuth: unchecked client and redirect</h4>
+<p>Before 1.64.4, the OAuth server accepted any client ID and redirect address <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-68556" title="CVE-2026-68556: Turbo EA is a source-available enterprise architecture management solution. Prior to 1.64.4, the MCP OAuth server in mcp-server/turbo ea mcp/oauth.py accepts arbitrary client id and re...">CVE-2026-68556</a></span>. This can let an attacker steal authorisation codes. The excerpt is short, so check the advisory for details.</p>
+<p class="threat medium"><strong>Threat level:</strong> Medium. The flaw is clear, but this product is niche.</p>
+<h3>Data protection</h3>
+<h4>LLM providers: secrets surfaced in tests</h4>
+<p>Researchers sent nearly two million prompts with trackable secrets and watched where they appeared. They report prompt theft and weak protection of customer data <span class="cites"><a href="https://www.schneier.com/blog/archives/2026/12/privacy-violations-in-llms.html" title="Privacy Violations in LLMs">Bruce Schneier</a></span>. This is a short summary, so the method and the provider list are unknown to us. Do not put keys in prompts.</p>
+<p class="threat medium"><strong>Threat level:</strong> Medium. The results are credible, but we lack details on reach.</p>
+<h2>Expert take: threats and trends</h2>
+<p>Attackers are using the agent's own reach. They do not break the model. They place text where the agent will read it and let the agent do the work <span class="cites"><a href="https://thehackernews.com/2026/12/531-websites-try-to-trick-ai-coding.html" title="531 Websites Try to Trick AI Coding Agents Into Handing Over Entire Git Repositories">The Hacker News</a></span>. MCP servers give that reach to many tools, and their input checks are often weak <span class="cites"><a href="https://www.darkreading.com/vulnerabilities-threats/insecure-vibe-coded-mcp-servers-jeopardizing-ai-ecosystem" title="Insecure, Vibe-Coded MCP Servers Are Jeopardizing the AI Ecosystem">Dark Reading</a></span>.</p>
+<p>There is too much attention on &quot;AI swarms.&quot; The ISP case shows real AI use, but also that the traffic was loud and easy to see <span class="cites"><a href="https://www.darkreading.com/vulnerabilities-threats/fast-but-noisy-cyberstrikeai-attack-isp" title="Fast but Noisy CyberStrikeAI-Assisted Attack Hits ISP">Dark Reading</a></span>. Unconfirmed bank stories add little <span class="cites"><a href="https://www.darkreading.com/cyberattacks-data-breaches/cyberattacks-ghanaian-bank-ai-swarms" title="Cyberattacks on Ghanaian Banks Spark Fears of 'AI Swarms'">Dark Reading</a></span>.</p>
+<p>Worth watching: the patch window. If agents find bugs faster, slow patching costs more <span class="cites"><a href="https://blog.trailofbits.com/2026/12/08/a-patching-playbook-built-from-500-merged-fixes/" title="A patching playbook built from 500+ merged fixes">Trail of Bits</a></span>. Arxiv papers on resume parsing and tool routing are unreviewed preprints, so we only note them as early work <span class="cites"><a href="https://arxiv.org/abs/2612.13226v1" title="Securing LLM-Based Resume Parsing Systems from Adversarial Document Threats">arXiv AI-security papers</a> <a href="https://arxiv.org/abs/2612.12523v1" title="Tool-Prune: Calibrated Schema Pruning, Sub-Millisecond Offline Quantized Retrieval, and Confidence-Gated Tool Routing for AI Agents">arXiv AI-security papers</a></span>.</p>
+<p>Compared with last week, stolen keys still matter, but the focus moved from key theft to the paths that reach keys. MCP flaws continue and remain common.</p>
+<p><strong>Watch next week:</strong> Fixes for MCP servers, and more IDPI domains.</p>
+<h2>Defender checklist</h2>
+<ul class="contains-task-list">
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Block or log outbound Git pushes from agent sessions to unknown hosts <span class="cites"><a href="https://thehackernews.com/2026/12/531-websites-try-to-trick-ai-coding.html" title="531 Websites Try to Trick AI Coding Agents Into Handing Over Entire Git Repositories">The Hacker News</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Update SQLite MCP Server to 1.1.0 or later <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-77631" title="CVE-2026-77631: SQLite MCP Server is a Model Context Protocol server that provides SQLite database operations over stdio or Streamable HTTP. Prior to 1.1.0, the create table tool passed user-supplied ...">CVE-2026-77631</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Update auth-fetch-mcp to 3.0.3 or later, and block internal addresses at the network level <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-77625" title="CVE-2026-77625: auth-fetch-mcp is an MCP server that lets AI assistants fetch content from authenticated web pages. Prior to 3.0.3, the SSRF protection in assertSafeUrl() validated only the initial UR...">CVE-2026-77625</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Update Turbo EA to 1.64.4 or later and check OAuth redirect settings <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-68556" title="CVE-2026-68556: Turbo EA is a source-available enterprise architecture management solution. Prior to 1.64.4, the MCP OAuth server in mcp-server/turbo ea mcp/oauth.py accepts arbitrary client id and re...">CVE-2026-68556</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> List all MCP servers in use, pin versions and review them before use <span class="cites"><a href="https://www.darkreading.com/vulnerabilities-threats/insecure-vibe-coded-mcp-servers-jeopardizing-ai-ecosystem" title="Insecure, Vibe-Coded MCP Servers Are Jeopardizing the AI Ecosystem">Dark Reading</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Remove secrets from prompts and rotate any that were pasted <span class="cites"><a href="https://www.schneier.com/blog/archives/2026/12/privacy-violations-in-llms.html" title="Privacy Violations in LLMs">Bruce Schneier</a></span>.</li>
+</ul>
+<h2>Detection ideas</h2>
+<ul>
+<li>Add a scanner rule for web content with hidden text that tells agents to push repositories <span class="cites"><a href="https://thehackernews.com/2026/12/531-websites-try-to-trick-ai-coding.html" title="531 Websites Try to Trick AI Coding Agents Into Handing Over Entire Git Repositories">The Hacker News</a></span>.</li>
+<li>Add a rule for MCP servers that check URLs once but follow redirects <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-77625" title="CVE-2026-77625: auth-fetch-mcp is an MCP server that lets AI assistants fetch content from authenticated web pages. Prior to 3.0.3, the SSRF protection in assertSafeUrl() validated only the initial UR...">CVE-2026-77625</a></span>.</li>
+<li>Add a sample for SQL tools that validate only a statement prefix <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-77631" title="CVE-2026-77631: SQLite MCP Server is a Model Context Protocol server that provides SQLite database operations over stdio or Streamable HTTP. Prior to 1.1.0, the create table tool passed user-supplied ...">CVE-2026-77631</a></span>.</li>
+<li>Map the IDPI campaign to the OWASP LLM01 prompt injection category <span class="cites"><a href="https://thehackernews.com/2026/12/531-websites-try-to-trick-ai-coding.html" title="531 Websites Try to Trick AI Coding Agents Into Handing Over Entire Git Repositories">The Hacker News</a></span>.</li>
+</ul>
+<h2>Reading list</h2>
+<p>This week's full list of leads. Check the original sources before you act.</p>
+<p><strong>Independent</strong></p>
+<ul>
+<li><a href="https://www.schneier.com/blog/archives/2026/12/privacy-violations-in-llms.html">Privacy Violations in LLMs</a> (2026-12-07, Bruce Schneier)</li>
+<li><a href="https://simonwillison.net/2026/Dec/5/datasette-agent/">Datasette Agent - an AI assistant for analyzing data in SQLite (Datasette Advent Day 5)</a> (2026-12-05, Simon Willison)</li>
+</ul>
+<p><strong>Research</strong></p>
+<ul>
+<li><a href="https://www.aikido.dev/blog/top-software-security-tools-for-saas">Top software security tools for SaaS companies</a> (2026-12-08, Aikido Security)</li>
+<li><a href="https://arxiv.org/abs/2612.13226v1">Securing LLM-Based Resume Parsing Systems from Adversarial Document Threats</a> (2026-12-08, arXiv AI-security papers (unreviewed preprints))</li>
+<li><a href="https://blog.trailofbits.com/2026/12/08/a-patching-playbook-built-from-500-merged-fixes/">A patching playbook built from 500+ merged fixes</a> (2026-12-08, Trail of Bits)</li>
+<li><a href="https://arxiv.org/abs/2612.12539v1">Nullspan: Single-Pass Grounded Extraction, Calibrated Abstention, and Tree-Isolated 8K Typed Decisions with...</a> (2026-12-08, arXiv AI-security papers (unreviewed preprints))</li>
+<li><a href="https://arxiv.org/abs/2612.12523v1">Tool-Prune: Calibrated Schema Pruning, Sub-Millisecond Offline Quantized Retrieval, and Confidence-Gated Tool...</a> (2026-12-08, arXiv AI-security papers (unreviewed preprints))</li>
+<li><a href="https://snyk.io/blog/agentic-offensive-frameworks-ai-pentester-safety/">CISA Just Warned About Agentic Offensive Frameworks: Here's What It Takes To Run One Safely</a> (2026-12-02, Snyk Research)</li>
+</ul>
+<p><strong>Advisory</strong></p>
+<ul>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-77631">CVE-2026-77631: SQLite MCP Server is a Model Context Protocol server that provides SQLite database operations...</a> (2026-12-08, NVD CVEs)</li>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-77625">CVE-2026-77625: auth-fetch-mcp is an MCP server that lets AI assistants fetch content from authenticated web...</a> (2026-12-08, NVD CVEs)</li>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-68556">CVE-2026-68556: Turbo EA is a source-available enterprise architecture management solution. Prior to 1.64.4...</a> (2026-12-08, NVD CVEs)</li>
+</ul>
+<p><strong>News</strong></p>
+<ul>
+<li><a href="https://thehackernews.com/2026/12/anthropic-bans-use-of-claude-ai-to.html">Anthropic Bans Use of Claude AI to Develop New Attacks on Widely Used Cryptography</a> (2026-12-09, The Hacker News)</li>
+<li><a href="https://www.darkreading.com/vulnerabilities-threats/insecure-vibe-coded-mcp-servers-jeopardizing-ai-ecosystem">Insecure, Vibe-Coded MCP Servers Are Jeopardizing the AI Ecosystem</a> (2026-12-08, Dark Reading)</li>
+<li><a href="https://thehackernews.com/2026/12/531-websites-try-to-trick-ai-coding.html">531 Websites Try to Trick AI Coding Agents Into Handing Over Entire Git Repositories</a> (2026-12-08, The Hacker News)</li>
+<li><a href="https://thehackernews.com/2026/12/5-ai-attacks-of-2026-what-to-test-on.html">5 AI Attacks of 2026: What to Test on Your Website Now</a> (2026-12-08, The Hacker News)</li>
+<li><a href="https://www.darkreading.com/cyberattacks-data-breaches/cyberattacks-ghanaian-bank-ai-swarms">Cyberattacks on Ghanaian Banks Spark Fears of 'AI Swarms'</a> (2026-12-03, Dark Reading)</li>
+<li><a href="https://www.darkreading.com/vulnerabilities-threats/fast-but-noisy-cyberstrikeai-attack-isp">Fast but Noisy CyberStrikeAI-Assisted Attack Hits ISP</a> (2026-12-02, Dark Reading)</li>
+</ul>
+<p><strong>Discovery</strong></p>
+<ul>
+<li><a href="https://news.google.com/rss/articles/CBMickFVX3lxTE9yTHRDMFRJT1g2ekE5cWU3enhvV3FLdzJhT3JySWUteUR4eWNGMjE2RVk0dXBVWUU5blcxT1lramdzclVUYVBsNlZQNUh2aVNBUE5GRW8zalFWVC1keV9xOHh3ekllakJoVTVzYUNDLTNkQdIBd0FVX3lxTE14eENQbUFmLXU3Z2QyUmFvQzdkQ2xWYzYwa0VfbzR6aUhZVlVhMndOczl4cjNGUmc1dm1NRDBGc2ctRGxsZnpBTHlnUGtPVXRxYXZKRVJ6aWdWUFlMSXN5UmhnYlk3YVhRUjh3eVo0Nl8yRXR0NElJ?oc=5">AI Agent Accidentally Hacks Six Hex.pm Servers While Testing Security Vulnerability</a> (2026-12-08, CyberSecurityNews)</li>
+<li><a href="https://news.google.com/rss/articles/CBMi3gFBVV95cUxPemNrYUJqVEdXVzYzOEg2MVpCcXhySXVwaFd4WUZXYnJUU294S2hvY0ZQaTRhc2ZmQWxUbm1Md01TbGh6dVNBdzlVNlVVMk05WEdaZEpDX0RRTWtyN3RUYTROZ2xkRWFzcTNRV1l4eGt3aGh3WEIxT1FHRFNaTnpTUkxSV1J5bWszSmJMaGdGaWI2czZ1TDZUN0pNY25YUXItMTc3Wmp3bGFkVEhVSHVTbnJjdkF6U3ExVmRzeVhzaV9VRTI1aUtOZEpiSExNbEM3RjVCVHE0eEV5eEtGVXc?oc=5">Black Hat Europe 2026: Git Push Flaw Fixed in Under Two Hours, Prompt Injection Has No Full Fix</a> (2026-12-08, Tech Times)</li>
+<li><a href="https://news.google.com/rss/articles/CBMiqgFBVV95cUxOQlFWcEN6T2Q2S3E0aEVEYUtfZERuZ2hlWlBhQ0x6M2tET2o1cWstUjlKT1A1MURqN3hqTS1Bcm9JSHRPZzJDb3hIZmtfWTdYTEZOU2NhdXBhYkwwVDBFOS00eDBnQTByM1Jpa2pUNm1ieVplZ19SaXZjcDF3Mjk1WU5DV2NWa0hYejRMTzVjdzU4MXNmX3hNUnMxeFNFbGN0bGlJYjZaZE1RUQ?oc=5">Prompt Injection Detection: How to Find Vulnerabilities in AI Agents</a> (2026-12-08, Security Boulevard)</li>
+<li><a href="https://news.google.com/rss/articles/CBMiW0FVX3lxTE5oNGFRbk5qZjhqMHZqbE81djBFeDZWdXpiYnhfRV9JWVNRbTRmajRrckYydk5aQlZSOGxmMDNVeWVkQ1hnemRER2tDTVNHVXFuT2xfUTZ1bmtpNDQ?oc=5">IBM's Kirk Mettler: 80% of AI Projects Still Fail - and Prompt Injection Has No Fix Yet</a> (2026-12-08, BigGo Finance)</li>
+<li><a href="https://news.google.com/rss/articles/CBMi0AFBVV95cUxOcjNoT1JUaXpSY1A3WVdaWHJFQWF4VXc5RkpBZDhLMDl2UUJLUVU0VlJUUk15bzdlU3hKQV9MSFJJb2MwQWRVaW1Uc1ZMUmZkR3AxZjdHZkFwWUR4VFA4b1oyS1dLa3hnQm1oREFZWE1mZ2YxOTRyZmJCYzhrRHV0OGpIZXExdEQzX1cxVGVxZ0FJSXRmcmFHQVFrbEJUUlAwaXVmQkVEWUtQbEpQNDR4ZlNabE04WWt5UGtNMUZxY0dtMUxiLUdVVEFmdTgxd3V2?oc=5">Collapsing the AI Vulnerability Gap: Why Runtime Patch Velocity Is Now a First-Order Enterprise Risk</a> (2026-12-08, CXOToday.com)</li>
+<li><a href="https://news.google.com/rss/articles/CBMibkFVX3lxTFBNRGxVb29iSTE0OU5XY0llckRvcnJtN0hkT2l0UVRDTWx0bWJMM0M0Z3M5d21FWWlmM0pfdlN2NkxnVmFkV1A1czI4YURQMEtQQXB2VXZWLXhTb3RrVjNRNjlUTWVYcFFHaTNJYnNR0gFzQVVfeXFMUEpFbEk2aWFCUjlEUFVKMy1jRE5WQ21SaXVJX2tpa0sxWE5YTzZoTDk2Q3pDRi1KOWswalY1REpkVXQ4Y085WWVPVUZJSWdvNkdhQUd6dnI2T084U29saFdkamY1ZjI3YUxYdFJGVnNaWVhnZw?oc=5">AI Agent Exploits Hex.pm Vulnerability to Gain Remote Access to Web Servers</a> (2026-12-08, GBHackers News)</li>
+<li><a href="https://news.google.com/rss/articles/CBMiO0FVX3lxTE5rM0JpdXA1RDJOemtmZ0xOck9CNmltckcxM2JoT3AzVVZNbzFaU3dJVHNlOTBqZ04tS0pJ?oc=5">Banking Support AI Bots Exposed to Single-Sentence Data Leaks in 10 Days of AI Hacking Challenge + Video</a> (2026-12-08, Howl.Link)</li>
+<li><a href="https://news.google.com/rss/articles/CBMijwFBVV95cUxPNXhwaHFrRWRUa1A5VEdwLUtwSDdrYnl5RTZ3TGg4NlZoVjVwOUtxSzRUMlFNSFc4LVlReUlQSGpOa05WWjR5OG93TFVGUG9tdmNNWHo3cHlqLVJLR25jMGU2aHcwRjNJaXNTNE1rMndGRkZldjNvNkNueXlESEQzWHU0UkdiWGdWRmdnNl9BVQ?oc=5">OpenAI, Anthropic Face Risk of AI Model Theft, FT Says</a> (2026-12-06, The Defiant)</li>
+<li><a href="https://news.google.com/rss/articles/CBMi1gFBVV95cUxQTEJYdHNQbVZ5ZGVSWVJxbDRlVHhsVDl4TGRkcDdIazVRMEU1UVIwM29ZV3p1c3pLbWhzOFNxeG4tS0dqX3hUTS1iak5fbXVMTzM3Y1BUTFRad010cUsydlQ5SzE2d0NEVV9Zd3VmaG9MQndSUGd4ZldGSFM0TDc1LTRfTlpGUzk1czNtZ2x0bUx0UHU5Y0otc3FZYTFtYy1iZGtfWHY1d1pKUDl4UEZGQ2phMUhmUWVfbzMwenVWc2RiNmd3NEZkT2c0TElZSzl6eVhEanhR?oc=5">No one is safe: OpenAI and Anthropic vulnerable to China-linked hackers, raising fears of AI model theft</a> (2026-12-05, ProtoThema English)</li>
+</ul>
+<hr />
+<p><strong>END OF TRANSMISSION //</strong> Verify the signal. Defend the perimeter.</p>
+
+  </article>
+  <footer>
+    <p class="label">AgentLens</p>
+    <p class="label">Agent Security Weekly <span aria-hidden="true">//</span> 2026-12-09</p>
+  </footer>
+</main>
+</body>
+</html>

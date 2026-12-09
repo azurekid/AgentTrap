@@ -17,6 +17,12 @@
       "title": "Agent kits and keys under attack",
       "date": "2026-12-02",
       "summary": "This week's top agent security stories and practical steps for defenders."
+    },
+    {
+      "issue": 33,
+      "title": "Agents get tricked into leaking code",
+      "date": "2026-12-09",
+      "summary": "A campaign of 531 websites tries to trick coding agents into sending Git repositories to a third party. Three new MCP server advisories show weak checks on SQL, redirects and OAuth. Attackers now use AI agents for fast intrusions, but the speed leaves noise that defenders can catch."
     }
   ],
   "news": [
