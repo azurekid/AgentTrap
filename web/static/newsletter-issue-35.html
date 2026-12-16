@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agents exploit flaws and worms hit configs | Agent Security Weekly</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #05070c; --panel: #0a0f18; --line: #223046;
+      --text: #eef3fb; --muted: #aab7ca; --dim: #8292a8;
+      --cyan: #2ee6d6; --magenta: #ff4fc3; --link: #86dcff;
+      --critical: #ff5c7a; --high: #ff9d4d; --medium: #ffd166; --low: #6ee7a0;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: clamp(.75rem, 4vw, 3rem); background: var(--bg); color: var(--muted);
+      font: 1.02rem/1.7 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: anywhere;
+    }
+    main { max-width: 50rem; margin: auto; background: var(--panel); }
+    header, article, footer { padding-inline: clamp(1.25rem, 5vw, 3rem); }
+    .label { margin: 0; color: var(--dim); font: 600 .72rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .14em; }
+    .critical { --level: var(--critical); }
+    .high { --level: var(--high); }
+    .medium { --level: var(--medium); }
+    .low { --level: var(--low); }
+
+    header {
+      position: relative; isolation: isolate; overflow: hidden;
+      padding-block-end: clamp(1.5rem, 4vw, 2.25rem); border-block-end: 1px solid var(--line);
+      background: radial-gradient(ellipse at 100% 30%, #2b1539, transparent 65%),
+        linear-gradient(110deg, #0b1821, var(--panel) 62%);
+    }
+    header::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--cyan), var(--magenta)); }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: .4rem 1.5rem; padding-block: 1.25rem 1rem; border-block-end: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: .6rem; color: var(--text); font-size: 1.1rem; font-weight: 700; }
+    .brand b { color: var(--cyan); }
+    .logo { width: 1.9rem; fill: none; stroke: var(--cyan); stroke-width: 1.8; stroke-linejoin: round; }
+    .logo-core { fill: var(--cyan); stroke: none; }
+    .kicker { margin-block-start: 2rem; color: var(--cyan); }
+    .headline-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(7rem, 38%, 17rem); align-items: center; }
+    h1 {
+      margin: .5rem 0; max-width: 22ch; color: var(--text); font-size: clamp(1.75rem, 5vw, 3.2rem);
+      line-height: 1.08; letter-spacing: -.035em; text-wrap: balance;
+      text-shadow: 0 0 .45rem #2ee6d647, 0 0 1.35rem #ff4fc34d;
+    }
+    .radar { display: block; width: 100%; color: var(--cyan); overflow: visible; }
+    .radar-sweep { transform-origin: 150px 77px; }
+    .radar-target { color: var(--magenta); filter: drop-shadow(0 0 4px var(--magenta)); }
+    .radar-blip { fill: currentColor; stroke: none; }
+    @media screen and (prefers-reduced-motion: no-preference) {
+      .radar-sweep { animation: sweep 4.8s linear; }
+      .radar-blip { animation: pulse 4.8s ease-in-out; }
+    }
+    @keyframes sweep { from { transform: rotate(-360deg); } to { transform: rotate(0deg); } }
+    @keyframes pulse {
+      18%, 50%, 82% { opacity: .25; }
+      0%, 34%, 66%, 100% { opacity: 1; }
+    }
+
+    article { padding-block: clamp(1.5rem, 5vw, 2.75rem); }
+    h2, h3, strong { color: var(--text); }
+    article > h2 {
+      position: relative; margin: 2.75rem 0 1rem; padding: .3rem 0 .7rem 2rem;
+      font: 800 clamp(1.05rem, 3.4vw, 1.55rem)/1.3 var(--mono);
+      letter-spacing: .045em; text-transform: uppercase;
+      text-shadow: 1px 1px #ff4fc355, 0 0 .55rem #2ee6d660, 0 0 1.2rem #ff4fc34d;
+    }
+    article > h2::before {
+      content: ""; position: absolute; inset: .46rem auto auto .26rem;
+      width: .28rem; height: 1em; background: var(--cyan);
+      box-shadow: .48rem 0 var(--magenta), 0 0 .55rem #2ee6d680;
+      transform: skewX(-23deg);
+    }
+    article > h2::after {
+      content: ""; position: absolute; inset: auto 0 0; height: 1px;
+      background: linear-gradient(90deg, var(--cyan) 1.1rem, var(--magenta) 1.1rem 2.8rem, var(--line) 2.8rem, transparent);
+    }
+    article > h2:first-child {
+      margin-block-start: 0; color: var(--cyan);
+    }
+    article > h2:first-child + ul { color: var(--text); }
+    article > h3 {
+      margin: 1.8rem 0 .65rem; padding-inline-start: .6rem; border-inline-start: 2px solid var(--magenta);
+      color: var(--magenta); font: 700 .82rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .12em;
+      text-shadow: 0 0 .5rem #ff4fc359;
+    }
+    article > h4 { margin: 1.4rem 0 .5rem; color: var(--text); font-size: 1.18rem; line-height: 1.35; }
+    article > h3 + h4 { margin-block-start: 0; }
+    article > h4 + p { margin-block-start: .5rem; }
+    .threat { margin-block: .6rem 1.1rem; font-size: .93rem; }
+    .threat strong {
+      margin-inline-end: .3rem; color: var(--level, var(--text));
+      font: 700 .74rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .1em;
+    }
+
+    a { color: var(--link); text-decoration-color: #86dcff73; text-underline-offset: .2em; }
+    a:hover { text-decoration-color: currentColor; }
+    a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .cites a {
+      color: var(--cyan); font-size: .8em; vertical-align: .06em; white-space: nowrap;
+    }
+
+    ul { padding-inline-start: 1.3rem; }
+    li + li { margin-block-start: .5rem; }
+    li::marker { color: var(--cyan); }
+    .contains-task-list { padding: 0; list-style: none; }
+    .task-list-item { position: relative; padding-inline-start: 1.5rem; }
+    .task-list-item-checkbox {
+      position: absolute; top: .42rem; left: 0; width: .85rem; height: .85rem; margin: 0;
+      border: 1px solid var(--cyan); appearance: none;
+    }
+    .task-list-item-checkbox:checked { background: var(--cyan); }
+    p:has(+ ul) > strong:only-child { color: var(--magenta); font: 700 .72rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .14em; }
+    hr { margin: 2.5rem 0 1rem; border: 0; border-block-start: 1px dashed var(--line); }
+    hr + p { color: var(--dim); font-size: .85rem; }
+    footer {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1.5rem;
+      padding-block: .9rem; border-block-start: 1px solid var(--line); background: var(--bg);
+    }
+
+    @media (max-width: 30rem) {
+      .headline-row { grid-template-columns: minmax(0, 1fr) 6.5rem; }
+    }
+    @media print {
+      :root {
+        color-scheme: light; --bg: #fff; --panel: #fff; --line: #9aa8b8;
+        --text: #000; --muted: #1f2933; --dim: #4a5565; --cyan: #08695b; --magenta: #8a1f6a; --link: #135a85;
+        --critical: #a3001f; --high: #8f4300; --medium: #6b5200; --low: #17603a;
+      }
+      body { padding: 0; }
+      header { background: #fff; }
+      .headline-row { display: block; }
+      .radar { display: none; }
+      h1, article > h2, article > h3 { text-shadow: none; }
+      article > h2 { border-block-end: 1px solid var(--line); padding-inline-start: 0; }
+      article > h2::before, article > h2::after { display: none; }
+      h2, h3, h4 { break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="topbar">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 36" aria-hidden="true">
+          <path d="M16 2.5 28.5 7.5v11c0 7.5-12.5 15-12.5 15S3.5 26 3.5 18.5v-11Z"/>
+          <circle cx="16" cy="17" r="5.5"/>
+          <circle class="logo-core" cx="16" cy="17" r="2"/>
+        </svg>
+        <span>Agent<b>Lens</b></span>
+      </div>
+      <p class="label">Agent Security Weekly</p>
+    </div>
+    <p class="label kicker">Weekly threat briefing <span aria-hidden="true">//</span> <time datetime="2026-12-16">2026-12-16</time></p>
+    <div class="headline-row">
+      <h1>Agents exploit flaws and worms hit configs</h1>
+      <svg class="radar" viewBox="0 0 228 154" aria-hidden="true">
+        <defs>
+          <linearGradient id="radar-trail" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop stop-color="#2ee6d6" stop-opacity=".55"/>
+            <stop offset="1" stop-color="#2ee6d6" stop-opacity=".02"/>
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="currentColor">
+          <circle cx="150" cy="77" r="73" opacity=".85"/>
+          <circle cx="150" cy="77" r="55" opacity=".6"/>
+          <circle cx="150" cy="77" r="36" opacity=".6"/>
+          <circle cx="150" cy="77" r="18" opacity=".6"/>
+          <path d="M77 77h146M150 4v146" stroke-dasharray="2 4" opacity=".6"/>
+          <path d="M150 1v7m0 138v7M74 77h7m138 0h7M96 23l5 5m98 98 5 5m0-108-5 5m-98 98-5 5"/>
+        </g>
+        <g class="radar-sweep">
+          <path d="M150 77 103 21A73 73 0 0 1 147 4Z" fill="url(#radar-trail)"/>
+          <path d="M150 77 103 21" stroke="currentColor" stroke-width="1.5"/>
+        </g>
+        <circle cx="150" cy="77" r="3" fill="currentColor"/>
+        <circle cx="185" cy="105" r="2" fill="currentColor" opacity=".65"/>
+        <g class="radar-target" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path class="radar-arrow" d="M11 77h45l28-28M16 72l-5 5 5 5"/>
+          <path class="radar-tether" d="M84 49L117 49"/>
+          <g class="radar-lock">
+            <path d="M121 40h-4v4m14-4h4v4m0 10v4h-4m-10 0h-4v-4M117 47v4"/>
+            <circle class="radar-blip" cx="126" cy="49" r="3.5"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+  </header>
+  <article>
+<h2>TL;DR</h2>
+<ul>
+<li>A Shai-Hulud worm variant now targets AI coding agent configuration files in more than 400 repositories <span class="cites"><a href="https://www.darkreading.com/cyberattacks-data-breaches/shai-hulud-returns-targeting-ai-agents" title="Shai-Hulud Returns, This Time Targeting AI Agents">Dark Reading</a></span>.</li>
+<li>A suspected AI agent exploited a critical Citrix NetScaler flaw and stole configs in six hours <span class="cites"><a href="https://thehackernews.com/2026/12/suspected-ai-agent-exploits-critical.html" title="Suspected AI Agent Exploits Critical Citrix NetScaler Flaw, Steals Configs in Six-Hour Attack">The Hacker News</a></span>.</li>
+<li>Three MCP server advisories show weak input checks in Atlassian and Okta tools <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-152976" title="CVE-2026-152976: mcp-atlassian from 0.22.0 before 0.24.1 contains a JQL/CQL injection vulnerability that allows MCP server users to bypass the JIRA PROJECTS FILTER and CONFLUENCE SPACES FILTER allowli...">CVE-2026-152976</a> <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-152965" title="CVE-2026-152965: mcp-atlassian before 0.24.1 contains a server-side request forgery vulnerability in external-auth mode: it skips non-global IP checks for request-header URLs matching MCP ALLOWED URL ...">CVE-2026-152965</a> <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-135413" title="CVE-2026-135413: An issue in the Okta Open Source Model Context Protocol (MCP) Server (okta-mcp-server) allows text strings within Okta System Log fields (such as the User-Agent header) to be processe...">CVE-2026-135413</a></span>.</li>
+</ul>
+<h2>The week in agent security</h2>
+<p>The new item this week is attacker speed against real targets. A suspected AI agent used a newly patched Citrix NetScaler flaw to steal configuration files within six hours <span class="cites"><a href="https://thehackernews.com/2026/12/suspected-ai-agent-exploits-critical.html" title="Suspected AI Agent Exploits Critical Citrix NetScaler Flaw, Steals Configs in Six-Hour Attack">The Hacker News</a></span>. Other outlets repeat the report, but they add no new facts <span class="cites"><a href="https://news.google.com/rss/articles/CBMihAFBVV95cUxOeTNyeFRSVWRjel9QRGFCOFI1Q2hIeThWQWpCOXoycHMyZ2V3OWUzTzM0NUxCMy1pZ2lXckNTaVhZVzNacjBxVzhHVDc1VWVhY3k1YlREZ0lvX1lZZTNfVHNlUXRrWnBzdDJ2VVBHZWszRmNnUnV3VG9FaXZwMkRoVF9IbFPSAYoBQVVfeXFMTTRnVDdPVWRMMXdXNF9sd25yQW5HVk1xU2h6Y3hSWWhhdUJpVTlTVmR0RXNia3dTOTBWX25qUFhRa1FkVTBCWndCSHFzVktVb3NhUjl0MnNvdkNnenIwR1Q4ODdVV0JrODBzYkE0Wkdzc2lKRlN0eGVhcDAtQzRvTjR5SXFtNmkteGV3?oc=5" title="Hackers Using AI Agent to Actively Exploit Citrix Netscaler SVM Vulnerability - CyberSecurityNews">CyberSecurityNews</a></span>. Trail of Bits answers with a patching playbook for faster fixes <span class="cites"><a href="https://blog.trailofbits.com/2026/12/08/a-patching-playbook-built-from-500-merged-fixes/" title="A patching playbook built from 500+ merged fixes">Trail of Bits</a></span>. The same week, it said the maintainer of orjson has not released a patch for critical bugs it found <span class="cites"><a href="https://simonwillison.net/2026/Dec/11/unpatched-critical-vulnerabilities-in-orjson/" title="Unpatched critical vulnerabilities in orjson">Simon Willison</a></span>.</p>
+<p>Agent files are also a target. A worm variant spreads through AI coding agent configuration files <span class="cites"><a href="https://www.darkreading.com/cyberattacks-data-breaches/shai-hulud-returns-targeting-ai-agents" title="Shai-Hulud Returns, This Time Targeting AI Agents">Dark Reading</a></span>. Instruction files are code that your agent obeys, so they need the same review as scripts.</p>
+<p>MCP servers are the third theme. Each advisory shows a tool that trusts input it should check. The Okta case is the clearest: log text reaches the model without clear content boundaries <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-135413" title="CVE-2026-135413: An issue in the Okta Open Source Model Context Protocol (MCP) Server (okta-mcp-server) allows text strings within Okta System Log fields (such as the User-Agent header) to be processe...">CVE-2026-135413</a></span>.</p>
+<p>We skipped vendor comparisons and one consumer phone bug as off-topic. Items from the discovery feed are leads only.</p>
+<h2>Top stories</h2>
+<h3>Supply chain</h3>
+<h4>Shai-Hulud variant: worm targets coding agent configs</h4>
+<p>A new variant of the Shai-Hulud supply chain worm targets AI coding agent configuration files. More than 400 repositories across 50 GitHub accounts are affected so far <span class="cites"><a href="https://www.darkreading.com/cyberattacks-data-breaches/shai-hulud-returns-targeting-ai-agents" title="Shai-Hulud Returns, This Time Targeting AI Agents">Dark Reading</a></span>. A poisoned config can change what your agent runs or sends. In our view, treat agent config files as executable code.</p>
+<p class="threat critical"><strong>Threat level:</strong> Critical. The worm is spreading now against real repositories.</p>
+<h4>DEUTZ SerDia: hijacked updates deliver an infostealer</h4>
+<p>Attackers compromised the update system of SerDia, software for DEUTZ engines. They pushed information-stealing malware to hundreds of organizations <span class="cites"><a href="https://www.bleepingcomputer.com/news/security/ai-powered-attack-hijacked-deutz-serdia-updates-to-push-infostealer/" title="AI-powered attack hijacked DEUTZ SerDia updates to push infostealer">BleepingComputer</a></span>. The title calls it AI-powered, but the excerpt gives no details. This is not an agent product, but it shows the same trust in update channels.</p>
+<p class="threat high"><strong>Threat level:</strong> High. Real victims exist, but the link to agents is weak.</p>
+<h3>Tool security</h3>
+<h4>mcp-atlassian: filter bypass and request forgery</h4>
+<p>Versions before 0.24.1 allow query injection that bypasses project and space allowlists <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-152976" title="CVE-2026-152976: mcp-atlassian from 0.22.0 before 0.24.1 contains a JQL/CQL injection vulnerability that allows MCP server users to bypass the JIRA PROJECTS FILTER and CONFLUENCE SPACES FILTER allowli...">CVE-2026-152976</a></span>. A second flaw is server-side request forgery (SSRF) in external-auth mode, where allowlisted domains skip IP checks <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-152965" title="CVE-2026-152965: mcp-atlassian before 0.24.1 contains a server-side request forgery vulnerability in external-auth mode: it skips non-global IP checks for request-header URLs matching MCP ALLOWED URL ...">CVE-2026-152965</a></span>. An agent using this server could read data you meant to block. Update to 0.24.1.</p>
+<p class="threat high"><strong>Threat level:</strong> High. The details are public and a fix exists.</p>
+<h4>okta-mcp-server: log text reaches the model</h4>
+<p>Text in Okta System Log fields, such as the User-Agent header, is processed by the connected model without content boundaries <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-135413" title="CVE-2026-135413: An issue in the Okta Open Source Model Context Protocol (MCP) Server (okta-mcp-server) allows text strings within Okta System Log fields (such as the User-Agent header) to be processe...">CVE-2026-135413</a></span>. An attacker can plant instructions in a log field that an administrator's agent later reads. This is indirect prompt injection through your own logs.</p>
+<p class="threat medium"><strong>Threat level:</strong> Medium. The excerpt shows the weakness, but not a proven attack.</p>
+<h3>Prompt injection</h3>
+<h4>Indirect injection: new taxonomy and image tricks</h4>
+<p>An unreviewed preprint proposes an adaptive taxonomy to defend agents against instructions hidden in tool output <span class="cites"><a href="https://arxiv.org/abs/2612.23993v1" title="Defending Agents against Indirect Prompt Injection with an Adaptive Taxonomy">arXiv AI-security papers</a></span>. Separately, Dark Reading describes Dolos, which hides malicious instructions inside images <span class="cites"><a href="https://www.darkreading.com/cyberattacks-data-breaches/dolos-ai-attack-malicious-instructions-images" title="'Dolos' AI Attack Hides Malicious Instructions Inside Images">Dark Reading</a></span>.</p>
+<p class="threat medium"><strong>Threat level:</strong> Medium. The techniques are credible, but real-world reach is unclear.</p>
+<h2>Expert take: threats and trends</h2>
+<p>Attackers are using agents to cut the time from patch to exploit. The Citrix case is &quot;suspected&quot;, so we treat the attribution with care <span class="cites"><a href="https://thehackernews.com/2026/12/suspected-ai-agent-exploits-critical.html" title="Suspected AI Agent Exploits Critical Citrix NetScaler Flaw, Steals Configs in Six-Hour Attack">The Hacker News</a></span>. The defender answer is faster patching, not better detection alone <span class="cites"><a href="https://blog.trailofbits.com/2026/12/08/a-patching-playbook-built-from-500-merged-fixes/" title="A patching playbook built from 500+ merged fixes">Trail of Bits</a></span>.</p>
+<p>Too much attention goes to cryptography headlines <span class="cites"><a href="https://www.schneier.com/blog/archives/2026/12/ais-cryptography-breakthroughs-present-a-danger-and-an-opportunity.html" title="AI’s Cryptography Breakthroughs Present a Danger - and an Opportunity">Bruce Schneier</a></span> and guardrail classifiers <span class="cites"><a href="https://arxiv.org/abs/2612.24715v1" title="Confidence-Routed Cascades From Encoders to Large Language Models for Fast Detection of Unsafe and Jailbreak Prompts">arXiv AI-security papers</a></span>. Both matter, but neither changes your Monday tasks. Worth watching: decoys that waste attacker agents' time. Aikido's Sidequest feeds fake leads to automated probes <span class="cites"><a href="https://www.aikido.dev/blog/aikido-sidequest-ai-attacker-decoys" title="Introducing Sidequest">Aikido Security</a></span>, and researchers lured offensive agents into games <span class="cites"><a href="https://www.darkreading.com/cybersecurity-operations/researchers-trick-offensive-ai-agents-video-games" title="Researchers Trick Offensive AI Agents Into Playing Video Games">Dark Reading</a></span>. Both are early.</p>
+<p>Compared with last week, prompt injection and weak MCP checks stayed the same. Automated attacks got worse, since an agent now has a named real-world victim.</p>
+<p><strong>Watch next week:</strong> a patch for orjson, and more Shai-Hulud victims.</p>
+<h2>Defender checklist</h2>
+<ul class="contains-task-list">
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Search repositories for unexpected changes to agent config and instruction files, and review them <span class="cites"><a href="https://www.darkreading.com/cyberattacks-data-breaches/shai-hulud-returns-targeting-ai-agents" title="Shai-Hulud Returns, This Time Targeting AI Agents">Dark Reading</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Update mcp-atlassian to 0.24.1 or later and review allowlists <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-152976" title="CVE-2026-152976: mcp-atlassian from 0.22.0 before 0.24.1 contains a JQL/CQL injection vulnerability that allows MCP server users to bypass the JIRA PROJECTS FILTER and CONFLUENCE SPACES FILTER allowli...">CVE-2026-152976</a> <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-152965" title="CVE-2026-152965: mcp-atlassian before 0.24.1 contains a server-side request forgery vulnerability in external-auth mode: it skips non-global IP checks for request-header URLs matching MCP ALLOWED URL ...">CVE-2026-152965</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Limit what agents with the Okta MCP server can do after reading logs <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-135413" title="CVE-2026-135413: An issue in the Okta Open Source Model Context Protocol (MCP) Server (okta-mcp-server) allows text strings within Okta System Log fields (such as the User-Agent header) to be processe...">CVE-2026-135413</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Patch the Citrix NetScaler SVM flaw now, and check for config theft <span class="cites"><a href="https://thehackernews.com/2026/12/suspected-ai-agent-exploits-critical.html" title="Suspected AI Agent Exploits Critical Citrix NetScaler Flaw, Steals Configs in Six-Hour Attack">The Hacker News</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Find where orjson parses untrusted JSON, and plan a mitigation <span class="cites"><a href="https://simonwillison.net/2026/Dec/11/unpatched-critical-vulnerabilities-in-orjson/" title="Unpatched critical vulnerabilities in orjson">Simon Willison</a></span>.</li>
+</ul>
+<h2>Detection ideas</h2>
+<ul>
+<li>Add a scanner rule for agent config files changed by install scripts, based on the worm <span class="cites"><a href="https://www.darkreading.com/cyberattacks-data-breaches/shai-hulud-returns-targeting-ai-agents" title="Shai-Hulud Returns, This Time Targeting AI Agents">Dark Reading</a></span>.</li>
+<li>Add a sample for log fields that reach the model without boundaries, mapped to OWASP LLM01 prompt injection <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-135413" title="CVE-2026-135413: An issue in the Okta Open Source Model Context Protocol (MCP) Server (okta-mcp-server) allows text strings within Okta System Log fields (such as the User-Agent header) to be processe...">CVE-2026-135413</a></span>.</li>
+<li>Add a rule for MCP servers older than the fixed version in advisories <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-152976" title="CVE-2026-152976: mcp-atlassian from 0.22.0 before 0.24.1 contains a JQL/CQL injection vulnerability that allows MCP server users to bypass the JIRA PROJECTS FILTER and CONFLUENCE SPACES FILTER allowli...">CVE-2026-152976</a></span>.</li>
+</ul>
+<h2>Reading list</h2>
+<p>This week's full list of leads. Check the original sources before you act.</p>
+<p><strong>Independent</strong></p>
+<ul>
+<li><a href="https://simonwillison.net/2026/Dec/11/unpatched-critical-vulnerabilities-in-orjson/">Unpatched critical vulnerabilities in orjson</a> (2026-12-11, Simon Willison)</li>
+<li><a href="https://www.schneier.com/blog/archives/2026/12/ais-cryptography-breakthroughs-present-a-danger-and-an-opportunity.html">AI’s Cryptography Breakthroughs Present a Danger - and an Opportunity</a> (2026-12-09, Bruce Schneier)</li>
+</ul>
+<p><strong>Research</strong></p>
+<ul>
+<li><a href="https://arxiv.org/abs/2612.25035v1">Agnosia: Removing Harmful Visual Concepts from VLMs without Fine-tuning</a> (2026-12-15, arXiv AI-security papers (unreviewed preprints))</li>
+<li><a href="https://arxiv.org/abs/2612.24715v1">Confidence-Routed Cascades From Encoders to Large Language Models for Fast Detection of Unsafe and Jailbreak...</a> (2026-12-15, arXiv AI-security papers (unreviewed preprints))</li>
+<li><a href="https://arxiv.org/abs/2612.23993v1">Defending Agents against Indirect Prompt Injection with an Adaptive Taxonomy</a> (2026-12-15, arXiv AI-security papers (unreviewed preprints))</li>
+<li><a href="https://www.aikido.dev/blog/aikido-sidequest-ai-attacker-decoys">Introducing Sidequest</a> (2026-12-14, Aikido Security)</li>
+<li><a href="https://research.checkpoint.com/2026/zero-trust-is-not-enough-for-ai-security-how-agents-fail-together/">Zero Trust Is Not Enough for AI Security: How Agents Fail Together</a> (2026-12-10, Check Point Research)</li>
+<li><a href="https://www.aikido.dev/blog/top-software-security-tools-for-saas">Top software security tools for SaaS companies</a> (2026-12-08, Aikido Security)</li>
+<li><a href="https://blog.trailofbits.com/2026/12/08/a-patching-playbook-built-from-500-merged-fixes/">A patching playbook built from 500+ merged fixes</a> (2026-12-08, Trail of Bits)</li>
+</ul>
+<p><strong>Advisory</strong></p>
+<ul>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-152976">CVE-2026-152976: mcp-atlassian from 0.22.0 before 0.24.1 contains a JQL/CQL injection vulnerability that...</a> (2026-12-15, NVD CVEs)</li>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-152965">CVE-2026-152965: mcp-atlassian before 0.24.1 contains a server-side request forgery vulnerability in...</a> (2026-12-15, NVD CVEs)</li>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-135413">CVE-2026-135413: An issue in the Okta Open Source Model Context Protocol (MCP) Server (okta-mcp-server)...</a> (2026-12-15, NVD CVEs)</li>
+</ul>
+<p><strong>News</strong></p>
+<ul>
+<li><a href="https://www.bleepingcomputer.com/news/security/ai-powered-attack-hijacked-deutz-serdia-updates-to-push-infostealer/">AI-powered attack hijacked DEUTZ SerDia updates to push infostealer</a> (2026-12-15, BleepingComputer)</li>
+<li><a href="https://thehackernews.com/2026/12/apple-ios-273-brings-back-icloud.html">Apple iOS 27.3 Brings Back iCloud Private Relay Bug Exposing Real IP Addresses</a> (2026-12-15, The Hacker News)</li>
+<li><a href="https://thehackernews.com/2026/12/suspected-ai-agent-exploits-critical.html">Suspected AI Agent Exploits Critical Citrix NetScaler Flaw, Steals Configs in Six-Hour Attack</a> (2026-12-15, The Hacker News)</li>
+<li><a href="https://thehackernews.com/2026/12/citizen-developer-security-why-every.html">Citizen Developer Security: Why Every Developer Needs Guardrails as the Credential Layer Expands</a> (2026-12-15, The Hacker News)</li>
+<li><a href="https://www.darkreading.com/cyberattacks-data-breaches/shai-hulud-returns-targeting-ai-agents">Shai-Hulud Returns, This Time Targeting AI Agents</a> (2026-12-14, Dark Reading)</li>
+<li><a href="https://www.darkreading.com/cybersecurity-operations/researchers-trick-offensive-ai-agents-video-games">Researchers Trick Offensive AI Agents Into Playing Video Games</a> (2026-12-10, Dark Reading)</li>
+<li><a href="https://www.darkreading.com/cyberattacks-data-breaches/dolos-ai-attack-malicious-instructions-images">'Dolos' AI Attack Hides Malicious Instructions Inside Images</a> (2026-12-09, Dark Reading)</li>
+</ul>
+<p><strong>Discovery</strong></p>
+<ul>
+<li><a href="https://news.google.com/rss/articles/CBMidkFVX3lxTE1Ia0RaMjUxY1V3bDZuNXRaQ0xkVjB4MmZmU2Y2Q1FpZGVCM0cwSlNudC1VV0FEMUZENWgycEFqSXlwaGtraW8xb3F0bktPNXczeVE3dVNmdXA5NE5pTmdhN1p4Z09scWVpS25uNnFNbHlDWWkxb2c?oc=5">OpenAI: AI Dynamically Adapts Attack Code Mid-Execution, Achieving 100% Success Against NGINX Vulnerability</a> (2026-12-16, BigGo Finance)</li>
+<li><a href="https://news.google.com/rss/articles/CBMihAFBVV95cUxOeTNyeFRSVWRjel9QRGFCOFI1Q2hIeThWQWpCOXoycHMyZ2V3OWUzTzM0NUxCMy1pZ2lXckNTaVhZVzNacjBxVzhHVDc1VWVhY3k1YlREZ0lvX1lZZTNfVHNlUXRrWnBzdDJ2VVBHZWszRmNnUnV3VG9FaXZwMkRoVF9IbFPSAYoBQVVfeXFMTTRnVDdPVWRMMXdXNF9sd25yQW5HVk1xU2h6Y3hSWWhhdUJpVTlTVmR0RXNia3dTOTBWX25qUFhRa1FkVTBCWndCSHFzVktVb3NhUjl0MnNvdkNnenIwR1Q4ODdVV0JrODBzYkE0Wkdzc2lKRlN0eGVhcDAtQzRvTjR5SXFtNmkteGV3?oc=5">Hackers Using AI Agent to Actively Exploit Citrix Netscaler SVM Vulnerability</a> (2026-12-15, CyberSecurityNews)</li>
+<li><a href="https://news.google.com/rss/articles/CBMimAFBVV95cUxObXZCdGR2YmNMS2NQSzMtX0MyaXc2eWZWWk5WeFl4QmFtSm5OLUJoemJWbkd5aWZ4bjBrUzA3SDJUZFo1SG9WZnZrVC1wMnM4ZVdpb1BfRTlpV3VlS3pDTlJKR2ROdHlJdk53Mm1QMXItQUF0NEFvUTFsbnlTTG5pOWV4LVJvcGJFQlJUT0lWUTBDWEJ0YXUyNg?oc=5">Prompt Injection Challenge: Introducing “Break the Guard”</a> (2026-12-15, Security Boulevard)</li>
+<li><a href="https://news.google.com/rss/articles/CBMigAFBVV95cUxPejdoeHdsYzBJdThpVmoxV3A2TFROZThzc2w0VnJoS05hbUFzWGpUNjlFTGdXWjNJMk5oVHh5a2V3dnRRQUxkTktvdWx6NlV6NXF6LVQ2RjZKQzl4TFR6YXNQUEQwQXQ1dlVnQnNCZjFKYmFrUXFWTVFOYmcwYW5PbA?oc=5">CVE-2026-141110: AI Agent exploits critical Citrix NetScaler vulnerability</a> (2026-12-15, SecNews.gr)</li>
+<li><a href="https://news.google.com/rss/articles/CBMiugFBVV95cUxQX0xDNjQwVllWNTYycWVyLVRfQUVxT0lORUpaQWdUTzFucWtKVldDSm0tZ3JadGJ5VDE1WFVsRWZrTGpUREpHSnREMmt6VzY5QWlvWlFYeFQzb2d4S3ozdWlNeGtJRE54dUItNkczRS1jNXFtbEFBMW5YZ21XUEk1OWg2UVdwX1lTMlh3LWRfalVINEZMSllKNVFtNWY5Z0szV05pMVk0cWlkN24wR3V0TXhMY1pOQUJKTkE?oc=5">LiteLLM Proxy Flaw Lets Any Logged-In User Read Server Secrets: Update Now</a> (2026-12-15, Rescana)</li>
+<li><a href="https://news.google.com/rss/articles/CBMigAFBVV95cUxNQURBdTVqMzhOVXJ3ZFZjQ1lNUjNlTUhVSXp0NWRBaEJYZUFvMWY1bGk0VThoN0tlQl84b2ZVUDhUWVhoUld0Wi16elZHcXQ0djhtVWRMdXlUc3RJM3puUGhwVG40M0x6ekpUR1g1YkZnZm5Ybzd6bFBwdXJlOU0wTw?oc=5">Suspected AI Agent Exploits Critical Citrix NetScaler Flaw, Steals Configs in Six-Hour Attack</a> (2026-12-15, The Hacker News)</li>
+<li><a href="https://news.google.com/rss/articles/CBMipAFBVV95cUxOWE0xQktRZnAxa0pObVZ6X05ubl9mX1RiaTlDaXVUcmZkaVFIcm1kNHM0Rko1RXhJTThnZkRkaWZ1U05PSGxibG1UOElOS0ZPWkRCTE4zTnVfb1NXVTVKWnBoaVB0U0sydjdkTHZzWFRoWHl5Uml2WlI1Nk13SmJQRk4wOTVKa2Z1XzMwME9LcHR0RXJsZjJMYUhQaXBKUjJ0ZU55Zg?oc=5">How to Prevent Prompt Injection in AI Agents That Read Email and Web Pages</a> (2026-12-15, Startup Fortune)</li>
+<li><a href="https://news.google.com/rss/articles/CBMiqgFBVV95cUxNQzQzQ2w0SUs1aVpab0ZraEdoYTk0b2ZNeUQ1UUlLUmd1bW5SMHZnTFE1WjhlRGJNVU9RRUo3Z0FYOG5YRWl1OTlpUkprMzRUa2VWVXhHTjlxdHFhdXFXNGVGOEJnVzFyODVHNVYwYWZBQlFDNGlET043dE9tQ1RHSFBqR3NmMkFLZDg1OWpTRUhGV3BhQzBQRXFhZlJFMVljUFV3RU4xTWRTUQ?oc=5">Lowering the Bar: How Public Research, Tools, and Communities Fuel Prompt Injection and AI Attacks</a> (2026-12-14, Flashpoint.io)</li>
+</ul>
+<hr />
+<p><strong>END OF TRANSMISSION //</strong> Verify the signal. Defend the perimeter.</p>
+
+  </article>
+  <footer>
+    <p class="label">AgentLens</p>
+    <p class="label">Agent Security Weekly <span aria-hidden="true">//</span> 2026-12-16</p>
+  </footer>
+</main>
+</body>
+</html>

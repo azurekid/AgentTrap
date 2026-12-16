@@ -23,6 +23,12 @@
       "title": "Agents get tricked into leaking code",
       "date": "2026-12-09",
       "summary": "A campaign of 531 websites tries to trick coding agents into sending Git repositories to a third party. Three new MCP server advisories show weak checks on SQL, redirects and OAuth. Attackers now use AI agents for fast intrusions, but the speed leaves noise that defenders can catch."
+    },
+    {
+      "issue": 35,
+      "title": "Agents exploit flaws and worms hit configs",
+      "date": "2026-12-16",
+      "summary": "A Shai-Hulud worm variant now targets AI coding agent configuration files in more than 400 repositories. A suspected AI agent exploited a critical Citrix NetScaler flaw and stole configs in six hours. Three MCP server advisories show weak input checks in Atlassian and Okta tools."
     }
   ],
   "news": [
