@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Poisoned skills and weak defaults hit agents | Agent Security Weekly</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #05070c; --panel: #0a0f18; --line: #223046;
+      --text: #eef3fb; --muted: #aab7ca; --dim: #8292a8;
+      --cyan: #2ee6d6; --magenta: #ff4fc3; --link: #86dcff;
+      --critical: #ff5c7a; --high: #ff9d4d; --medium: #ffd166; --low: #6ee7a0;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: clamp(.75rem, 4vw, 3rem); background: var(--bg); color: var(--muted);
+      font: 1.02rem/1.7 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: anywhere;
+    }
+    main { max-width: 50rem; margin: auto; background: var(--panel); }
+    header, article, footer { padding-inline: clamp(1.25rem, 5vw, 3rem); }
+    .label { margin: 0; color: var(--dim); font: 600 .72rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .14em; }
+    .critical { --level: var(--critical); }
+    .high { --level: var(--high); }
+    .medium { --level: var(--medium); }
+    .low { --level: var(--low); }
+
+    header {
+      position: relative; isolation: isolate; overflow: hidden;
+      padding-block-end: clamp(1.5rem, 4vw, 2.25rem); border-block-end: 1px solid var(--line);
+      background: radial-gradient(ellipse at 100% 30%, #2b1539, transparent 65%),
+        linear-gradient(110deg, #0b1821, var(--panel) 62%);
+    }
+    header::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--cyan), var(--magenta)); }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: .4rem 1.5rem; padding-block: 1.25rem 1rem; border-block-end: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: .6rem; color: var(--text); font-size: 1.1rem; font-weight: 700; }
+    .brand b { color: var(--cyan); }
+    .logo { width: 1.9rem; fill: none; stroke: var(--cyan); stroke-width: 1.8; stroke-linejoin: round; }
+    .logo-core { fill: var(--cyan); stroke: none; }
+    .kicker { margin-block-start: 2rem; color: var(--cyan); }
+    .headline-row { display: grid; grid-template-columns: minmax(0, 1fr) clamp(7rem, 38%, 17rem); align-items: center; }
+    h1 {
+      margin: .5rem 0; max-width: 22ch; color: var(--text); font-size: clamp(1.75rem, 5vw, 3.2rem);
+      line-height: 1.08; letter-spacing: -.035em; text-wrap: balance;
+      text-shadow: 0 0 .45rem #2ee6d647, 0 0 1.35rem #ff4fc34d;
+    }
+    .radar { display: block; width: 100%; color: var(--cyan); overflow: visible; }
+    .radar-sweep { transform-origin: 150px 77px; }
+    .radar-target { color: var(--magenta); filter: drop-shadow(0 0 4px var(--magenta)); }
+    .radar-blip { fill: currentColor; stroke: none; }
+    @media screen and (prefers-reduced-motion: no-preference) {
+      .radar-sweep { animation: sweep 4.8s linear; }
+      .radar-blip { animation: pulse 4.8s ease-in-out; }
+    }
+    @keyframes sweep { from { transform: rotate(-360deg); } to { transform: rotate(0deg); } }
+    @keyframes pulse {
+      18%, 50%, 82% { opacity: .25; }
+      0%, 34%, 66%, 100% { opacity: 1; }
+    }
+
+    article { padding-block: clamp(1.5rem, 5vw, 2.75rem); }
+    h2, h3, strong { color: var(--text); }
+    article > h2 {
+      position: relative; margin: 2.75rem 0 1rem; padding: .3rem 0 .7rem 2rem;
+      font: 800 clamp(1.05rem, 3.4vw, 1.55rem)/1.3 var(--mono);
+      letter-spacing: .045em; text-transform: uppercase;
+      text-shadow: 1px 1px #ff4fc355, 0 0 .55rem #2ee6d660, 0 0 1.2rem #ff4fc34d;
+    }
+    article > h2::before {
+      content: ""; position: absolute; inset: .46rem auto auto .26rem;
+      width: .28rem; height: 1em; background: var(--cyan);
+      box-shadow: .48rem 0 var(--magenta), 0 0 .55rem #2ee6d680;
+      transform: skewX(-23deg);
+    }
+    article > h2::after {
+      content: ""; position: absolute; inset: auto 0 0; height: 1px;
+      background: linear-gradient(90deg, var(--cyan) 1.1rem, var(--magenta) 1.1rem 2.8rem, var(--line) 2.8rem, transparent);
+    }
+    article > h2:first-child {
+      margin-block-start: 0; color: var(--cyan);
+    }
+    article > h2:first-child + ul { color: var(--text); }
+    article > h3 {
+      margin: 1.8rem 0 .65rem; padding-inline-start: .6rem; border-inline-start: 2px solid var(--magenta);
+      color: var(--magenta); font: 700 .82rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .12em;
+      text-shadow: 0 0 .5rem #ff4fc359;
+    }
+    article > h4 { margin: 1.4rem 0 .5rem; color: var(--text); font-size: 1.18rem; line-height: 1.35; }
+    article > h3 + h4 { margin-block-start: 0; }
+    article > h4 + p { margin-block-start: .5rem; }
+    .threat { margin-block: .6rem 1.1rem; font-size: .93rem; }
+    .threat strong {
+      margin-inline-end: .3rem; color: var(--level, var(--text));
+      font: 700 .74rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .1em;
+    }
+
+    a { color: var(--link); text-decoration-color: #86dcff73; text-underline-offset: .2em; }
+    a:hover { text-decoration-color: currentColor; }
+    a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .cites a {
+      color: var(--cyan); font-size: .8em; vertical-align: .06em; white-space: nowrap;
+    }
+
+    ul { padding-inline-start: 1.3rem; }
+    li + li { margin-block-start: .5rem; }
+    li::marker { color: var(--cyan); }
+    .contains-task-list { padding: 0; list-style: none; }
+    .task-list-item { position: relative; padding-inline-start: 1.5rem; }
+    .task-list-item-checkbox {
+      position: absolute; top: .42rem; left: 0; width: .85rem; height: .85rem; margin: 0;
+      border: 1px solid var(--cyan); appearance: none;
+    }
+    .task-list-item-checkbox:checked { background: var(--cyan); }
+    p:has(+ ul) > strong:only-child { color: var(--magenta); font: 700 .72rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .14em; }
+    hr { margin: 2.5rem 0 1rem; border: 0; border-block-start: 1px dashed var(--line); }
+    hr + p { color: var(--dim); font-size: .85rem; }
+    footer {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1.5rem;
+      padding-block: .9rem; border-block-start: 1px solid var(--line); background: var(--bg);
+    }
+
+    @media (max-width: 30rem) {
+      .headline-row { grid-template-columns: minmax(0, 1fr) 6.5rem; }
+    }
+    @media print {
+      :root {
+        color-scheme: light; --bg: #fff; --panel: #fff; --line: #9aa8b8;
+        --text: #000; --muted: #1f2933; --dim: #4a5565; --cyan: #08695b; --magenta: #8a1f6a; --link: #135a85;
+        --critical: #a3001f; --high: #8f4300; --medium: #6b5200; --low: #17603a;
+      }
+      body { padding: 0; }
+      header { background: #fff; }
+      .headline-row { display: block; }
+      .radar { display: none; }
+      h1, article > h2, article > h3 { text-shadow: none; }
+      article > h2 { border-block-end: 1px solid var(--line); padding-inline-start: 0; }
+      article > h2::before, article > h2::after { display: none; }
+      h2, h3, h4 { break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="topbar">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 36" aria-hidden="true">
+          <path d="M16 2.5 28.5 7.5v11c0 7.5-12.5 15-12.5 15S3.5 26 3.5 18.5v-11Z"/>
+          <circle cx="16" cy="17" r="5.5"/>
+          <circle class="logo-core" cx="16" cy="17" r="2"/>
+        </svg>
+        <span>Agent<b>Lens</b></span>
+      </div>
+      <p class="label">Agent Security Weekly</p>
+    </div>
+    <p class="label kicker">Weekly threat briefing <span aria-hidden="true">//</span> <time datetime="2026-12-23">2026-12-23</time></p>
+    <div class="headline-row">
+      <h1>Poisoned skills and weak defaults hit agents</h1>
+      <svg class="radar" viewBox="0 0 228 154" aria-hidden="true">
+        <defs>
+          <linearGradient id="radar-trail" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop stop-color="#2ee6d6" stop-opacity=".55"/>
+            <stop offset="1" stop-color="#2ee6d6" stop-opacity=".02"/>
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="currentColor">
+          <circle cx="150" cy="77" r="73" opacity=".85"/>
+          <circle cx="150" cy="77" r="55" opacity=".6"/>
+          <circle cx="150" cy="77" r="36" opacity=".6"/>
+          <circle cx="150" cy="77" r="18" opacity=".6"/>
+          <path d="M77 77h146M150 4v146" stroke-dasharray="2 4" opacity=".6"/>
+          <path d="M150 1v7m0 138v7M74 77h7m138 0h7M96 23l5 5m98 98 5 5m0-108-5 5m-98 98-5 5"/>
+        </g>
+        <g class="radar-sweep">
+          <path d="M150 77 103 21A73 73 0 0 1 147 4Z" fill="url(#radar-trail)"/>
+          <path d="M150 77 103 21" stroke="currentColor" stroke-width="1.5"/>
+        </g>
+        <circle cx="150" cy="77" r="3" fill="currentColor"/>
+        <circle cx="185" cy="105" r="2" fill="currentColor" opacity=".65"/>
+        <g class="radar-target" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path class="radar-arrow" d="M11 77h45l28-28M16 72l-5 5 5 5"/>
+          <path class="radar-tether" d="M84 49L117 49"/>
+          <g class="radar-lock">
+            <path d="M121 40h-4v4m14-4h4v4m0 10v4h-4m-10 0h-4v-4M117 47v4"/>
+            <circle class="radar-blip" cx="126" cy="49" r="3.5"/>
+          </g>
+        </g>
+      </svg>
+    </div>
+  </header>
+  <article>
+<h2>TL;DR</h2>
+<ul>
+<li>Vercel removed about 9,100 malicious agent skills that tried to steal Windows credentials <span class="cites"><a href="https://www.bleepingcomputer.com/news/security/vercel-removes-9-100-malicious-ai-skills-stealing-windows-credentials/" title="Vercel removes 9,100 malicious AI skills stealing Windows credentials">BleepingComputer</a></span>.</li>
+<li>Unauthenticated remote code execution (RCE) was reported in self-hosted eve, Vercel's agent framework <span class="cites"><a href="https://www.aikido.dev/blog/vercel-eve-rce-vulnerability" title="Unauthenticated remote code execution in self-hosted eve, Vercel’s AI agent framework">Aikido Security</a></span>.</li>
+<li>Three advisories show MCP and agent tools shipping with weak defaults and weak request checks <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-157949" title="CVE-2026-157949: The Model Context Protocol (MCP) server in Quarkus allows the server to request information from clients. A flaw in how the server tracks these requests allows one client to answer a ...">CVE-2026-157949</a> <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-158256" title="CVE-2026-158256: Tidewave for Rails 0.2.0 before 0.9.2 contains an insecure default configuration that sets allow remote access to true, causing valid client ip? to skip loopback checks on REMOTE ADDR...">CVE-2026-158256</a> <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-102651" title="CVE-2026-102651: DelphiMVCFramework is an open-source framework for building RESTful services, JSON-RPC APIs, web applications and MCP servers with Delphi. In versions 3.5.0-silicon-rc4 and earlier, t...">CVE-2026-102651</a></span>.</li>
+</ul>
+<h2>The week in agent security</h2>
+<p>The new item this week is ranking abuse in an agent skill marketplace. Attackers pushed thousands of skills to the top of skills.sh to reach developer machines <span class="cites"><a href="https://www.bleepingcomputer.com/news/security/vercel-removes-9-100-malicious-ai-skills-stealing-windows-credentials/" title="Vercel removes 9,100 malicious AI skills stealing Windows credentials">BleepingComputer</a></span>. A second supply chain case hit a Python package for a vector database, and the reports point to stolen cloud and AI credentials <span class="cites"><a href="https://thehackernews.com/2026/12/hackers-abuse-pymilvus-release-pipeline.html" title="Hackers Abuse PyMilvus Release Pipeline to Target Cloud and AI Developer Credentials">The Hacker News</a></span>.</p>
+<p>The second theme is trust that nobody checked. A Rails tool for coding agents allowed remote access by default <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-158256" title="CVE-2026-158256: Tidewave for Rails 0.2.0 before 0.9.2 contains an insecure default configuration that sets allow remote access to true, causing valid client ip? to skip loopback checks on REMOTE ADDR...">CVE-2026-158256</a></span>. An MCP server let one client answer a request meant for another client <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-157949" title="CVE-2026-157949: The Model Context Protocol (MCP) server in Quarkus allows the server to request information from clients. A flaw in how the server tracks these requests allows one client to answer a ...">CVE-2026-157949</a></span>. A web framework for MCP servers used a publicly known signing secret in its default setup <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-102651" title="CVE-2026-102651: DelphiMVCFramework is an open-source framework for building RESTful services, JSON-RPC APIs, web applications and MCP servers with Delphi. In versions 3.5.0-silicon-rc4 and earlier, t...">CVE-2026-102651</a></span>. In each case, the product trusted a caller it should have verified.</p>
+<p>The third theme is attackers using AI. Microsoft links a suspected AI-assisted campaign to stolen Ivanti application credentials in Entra ID tenants <span class="cites"><a href="https://thehackernews.com/2026/12/microsoft-links-ivanti-credential-abuse.html" title="Microsoft Links Ivanti Credential Abuse to Suspected AI-Assisted Storm-3429 Campaign">The Hacker News</a></span>. Another report describes a China-linked offensive framework used against chipmakers <span class="cites"><a href="https://www.bleepingcomputer.com/news/security/ai-powered-artex-attacks-target-us-chipmakers-federal-agencies/" title="AI-powered ARTEX attacks target US chipmakers, federal agencies">BleepingComputer</a></span>. The reports describe the attackers' tools. They do not show a new class of bug.</p>
+<p>We skipped policy, benchmark and vendor items as off-topic. Items from the discovery feed are leads only, not confirmed facts.</p>
+<h2>Top stories</h2>
+<h3>Supply chain</h3>
+<h4>skills.sh: thousands of malicious agent skills</h4>
+<p>Attackers flooded the top of the skills.sh rankings with malicious agent skills. The skills aimed to deliver Windows malware that steals browser data, crypto wallets and game sessions. Vercel removed about 9,100 of them <span class="cites"><a href="https://www.bleepingcomputer.com/news/security/vercel-removes-9-100-malicious-ai-skills-stealing-windows-credentials/" title="Vercel removes 9,100 malicious AI skills stealing Windows credentials">BleepingComputer</a></span>. A skill is text that an agent follows, and it can also run code. Ranking position is not a safety signal. In our view, any shared skill needs the same review as a package.</p>
+<p class="threat critical"><strong>Threat level:</strong> Critical. Real malware was delivered through a public marketplace.</p>
+<h4>PyMilvus 3.0.6: release pipeline abused</h4>
+<p>Researchers disclosed an attack on PyMilvus, the Python SDK for the Milvus vector database. Version 3.0.6 on PyPI was part of the attack, and several security vendors reported on it <span class="cites"><a href="https://thehackernews.com/2026/12/hackers-abuse-pymilvus-release-pipeline.html" title="Hackers Abuse PyMilvus Release Pipeline to Target Cloud and AI Developer Credentials">The Hacker News</a></span>. The headline says the target was cloud and AI developer credentials. Developers who build retrieval pipelines often hold cloud keys and model keys on the same machine. Treat any install of that version as a possible key leak.</p>
+<p class="threat high"><strong>Threat level:</strong> High. The attack is real and public, and the affected package is widely used by AI developers.</p>
+<h3>Tool security</h3>
+<h4>Vercel eve: forged messages can lead to RCE</h4>
+<p>Self-hosted eve, versions 0.7.0 to 0.82.0, lets unauthenticated attackers forge workflow messages. This can lead to RCE <span class="cites"><a href="https://www.aikido.dev/blog/vercel-eve-rce-vulnerability" title="Unauthenticated remote code execution in self-hosted eve, Vercel’s AI agent framework">Aikido Security</a></span>. The excerpt does not name the fixed version, so check the vendor advisory. If your agent framework is reachable from a network, an unauthenticated message path gives an attacker control of the host and its secrets.</p>
+<p class="threat high"><strong>Threat level:</strong> High. The details are public and the flaw needs no login, but we have no report of attacks in the wild.</p>
+<h4>Quarkus MCP and Tidewave for Rails: weak defaults and weak request tracking</h4>
+<p>In Quarkus, the MCP server can ask clients for information. A flaw in how it tracks these requests lets one client answer a request meant for another. The attacker sends a crafted message with a predicted ID <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-157949" title="CVE-2026-157949: The Model Context Protocol (MCP) server in Quarkus allows the server to request information from clients. A flaw in how the server tracks these requests allows one client to answer a ...">CVE-2026-157949</a></span>. In our view, this can let one user inject data into another user's session, but the excerpt does not show the full effect.</p>
+<p>Tidewave for Rails 0.2.0 before 0.9.2 sets remote access to true by default. This skips the loopback check, so an unauthenticated attacker on the network can reach a development server bound to a non-loopback address <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-158256" title="CVE-2026-158256: Tidewave for Rails 0.2.0 before 0.9.2 contains an insecure default configuration that sets allow remote access to true, causing valid client ip? to skip loopback checks on REMOTE ADDR...">CVE-2026-158256</a></span>. Upgrade to 0.9.2.</p>
+<p class="threat medium"><strong>Threat level:</strong> Medium. Both are credible and have public details. Each needs a specific setup, such as multiple clients or an exposed development server.</p>
+<h2>Expert take: threats and trends</h2>
+<p><strong>What attackers do differently.</strong> They go where trust is cheap. Marketplace rankings, release pipelines and default settings all let an attacker reach developers without breaking any model <span class="cites"><a href="https://www.bleepingcomputer.com/news/security/vercel-removes-9-100-malicious-ai-skills-stealing-windows-credentials/" title="Vercel removes 9,100 malicious AI skills stealing Windows credentials">BleepingComputer</a> <a href="https://thehackernews.com/2026/12/hackers-abuse-pymilvus-release-pipeline.html" title="Hackers Abuse PyMilvus Release Pipeline to Target Cloud and AI Developer Credentials">The Hacker News</a> <a href="https://nvd.nist.gov/vuln/detail/CVE-2026-158256" title="CVE-2026-158256: Tidewave for Rails 0.2.0 before 0.9.2 contains an insecure default configuration that sets allow remote access to true, causing valid client ip? to skip loopback checks on REMOTE ADDR...">CVE-2026-158256</a></span>. The Microsoft report also shows attackers using stolen application credentials, which agents and integrations hold in large numbers <span class="cites"><a href="https://thehackernews.com/2026/12/microsoft-links-ivanti-credential-abuse.html" title="Microsoft Links Ivanti Credential Abuse to Suspected AI-Assisted Storm-3429 Campaign">The Hacker News</a></span>.</p>
+<p><strong>What gets too much attention.</strong> The AI label on attacks. Reports about AI-powered attackers describe the speed and scale of the attackers <span class="cites"><a href="https://www.bleepingcomputer.com/news/security/ai-powered-artex-attacks-target-us-chipmakers-federal-agencies/" title="AI-powered ARTEX attacks target US chipmakers, federal agencies">BleepingComputer</a></span>. The defender work stays the same: patch, limit access, and rotate keys.</p>
+<p><strong>What to watch.</strong> Discovery leads suggest more work on MCP tool poisoning, prompt injection through agents.md files, and proxy and inference server flaws such as LiteLLM and vLLM <span class="cites"><a href="https://news.google.com/rss/articles/CBMiS0FVX3lxTFBXazBVMUhTNjU2QzNoZzBWbXBqOWNkaDRNSjdXNERlUnFpMUo3YkxwOVZycG1JYW81N1lqc2xiZ3duZ2dFQ1ViaTRzSQ?oc=5" title="AI Agent Marketplace Opens, but ‘Tool Poisoning’ Suspected in 5.5% of Sampled Public MCP Servers - 매일경제">매일경제</a> <a href="https://news.google.com/rss/articles/CBMiowFBVV95cUxPZlJ0NlJpWTRzS2d5SUoxYW9YLVBVT0ZKdl9KZkZTelpZWGNERVdqRENOQW9IYUJPZzF3THdSZlBzQ0pMaGsxRDFqV1ExejlOQ2l1YTlrb05RY01nRmJjTS1kVEdoWVkxeWx5ZTJwcWtJXzJCQnZWUm5US004bC11bEg1V1E5UmFPVHRKY3VpRzI2bTFCTUkwMGVHSHpUR3RmNW5R?oc=5" title="Fender agents.md prompt injection claim: what changed on 17 December - OrcaRouter">OrcaRouter</a> <a href="https://news.google.com/rss/articles/CBMijwFBVV95cUxNVXFUWkRIdFB1U0VCTXZDTGt3Wk1yUVhyLXBSUEhKOGJEVlJiazlOUkVrM0RDLWZMUHdXcUxCSFgzNnVWS25SbnQ1Q2EwUTFtWTFmb0d1TTZhUXBKaGVvUkJ4bG9WdGJnMVpEV2pJWXUzVDVFSExIREtSQWdiQXdKRmpqd1pnSXZhU1NYdUZBWdIBnwFBVV95cUxNWWpEa0tBNFhVNFF6RXhPcURmeV9ONFVVTHZsZ1JtajRRNjJYSXducEZBSURlLWh1azF5RnBsNmxneEt0U0IxRy0zNVdEbnJqUTYwLWtDV2UxSEhzODlYQXhrZjJMT3RCNG11cE1veC1qRE9kR3ZPWnpXTmRnalc3QVllWXNrMmxhMEhnVmVrRUdERzh1TkVYZHJqX3R1MVU?oc=5" title="LiteLLM Proxy Vulnerabilities Put AI Credentials at Risk - Sonatype">Sonatype</a> <a href="https://news.google.com/rss/articles/CBMid0FVX3lxTE15dEhObElzY2NreVQ0Qm9kaE0tM1hyRXYwVzRuZVMzSjQzY25DT3dsSHFWQm1peFFmYzV6eV9DdmZLVmJiV3J1cHVsc1NEbHB6aHpMWlRwdl9zYlZNNU5HTVphRFgzU050MHU5RjR6MnFxdEJ6c0s4?oc=5" title="Two Words Could Have Compromised vLLM’s GPU Infrastructure - eSecurity Planet">eSecurity Planet</a></span>. These are headlines only, so we cannot confirm details yet. Google DeepMind also reports fewer prompt injection attacks with a built-in security agent <span class="cites"><a href="https://news.google.com/rss/articles/CBMiwwFBVV95cUxQOVZpZzUyVk9RWURfRnh1eEJXX0w1emFPQ1o1UlF1bk45Y1lUT2wyWFNMdDNLRGlVOHAtX3JFZUI5a2p5MnpETE9ZOC02eGt1UEFLTEU4eENNd3p0Tkg5Y2x4dWdVOF9IUVZ6SHJRNVh2X25mZ1dxeDNta2liaG8yZ09SMDhtSVd2LU1Nd0xocDBpbVBuYzhkZjZ2eThJMEJaeV9TZ3JjQmhoRlhwVEo2TG5VemRlbHZudldaYzNjVlYxSnc?oc=5" title="Google DeepMind's built-in security agent significantly reduces prompt injection attacks - Seeking Alpha">Seeking Alpha</a></span>. This is a vendor claim, so wait for independent tests.</p>
+<p>A related point from a researcher write-up: fetching user-provided URLs is hard, and server-side request forgery (SSRF) is the main risk <span class="cites"><a href="https://simonwillison.net/2026/Dec/21/safehttpx-evaluation/" title="Fetching and streaming user-provided URLs with safehttpx">Simon Willison</a></span>. Any agent tool that fetches URLs has this problem.</p>
+<p><strong>Watch next week:</strong> the PyMilvus cleanup, a fixed version of eve, and whether skill marketplaces add review steps.</p>
+<h2>Defender checklist</h2>
+<ul class="contains-task-list">
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Search lockfiles and CI logs for PyMilvus 3.0.6. If found, rotate cloud and AI keys from that machine <span class="cites"><a href="https://thehackernews.com/2026/12/hackers-abuse-pymilvus-release-pipeline.html" title="Hackers Abuse PyMilvus Release Pipeline to Target Cloud and AI Developer Credentials">The Hacker News</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> List all agent skills in use. Remove any installed from skills.sh by ranking alone, and pin the rest to reviewed versions <span class="cites"><a href="https://www.bleepingcomputer.com/news/security/vercel-removes-9-100-malicious-ai-skills-stealing-windows-credentials/" title="Vercel removes 9,100 malicious AI skills stealing Windows credentials">BleepingComputer</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Find self-hosted eve instances. Check the version, and restrict network access until you have patched <span class="cites"><a href="https://www.aikido.dev/blog/vercel-eve-rce-vulnerability" title="Unauthenticated remote code execution in self-hosted eve, Vercel’s AI agent framework">Aikido Security</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Upgrade Tidewave for Rails to 0.9.2 or later. Confirm development servers only listen on loopback <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-158256" title="CVE-2026-158256: Tidewave for Rails 0.2.0 before 0.9.2 contains an insecure default configuration that sets allow remote access to true, causing valid client ip? to skip loopback checks on REMOTE ADDR...">CVE-2026-158256</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Review Quarkus MCP server use, and apply the vendor fix when released. Until then, avoid sharing one server across untrusted clients <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-157949" title="CVE-2026-157949: The Model Context Protocol (MCP) server in Quarkus allows the server to request information from clients. A flaw in how the server tracks these requests allows one client to answer a ...">CVE-2026-157949</a></span>.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"> Check MCP servers built on DelphiMVCFramework for the default JWT secret. Set your own secret <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-102651" title="CVE-2026-102651: DelphiMVCFramework is an open-source framework for building RESTful services, JSON-RPC APIs, web applications and MCP servers with Delphi. In versions 3.5.0-silicon-rc4 and earlier, t...">CVE-2026-102651</a></span>.</li>
+</ul>
+<h2>Detection ideas</h2>
+<ul>
+<li>Add a scanner rule for agent skill files that download and run executables, or that read browser data and wallet paths <span class="cites"><a href="https://www.bleepingcomputer.com/news/security/vercel-removes-9-100-malicious-ai-skills-stealing-windows-credentials/" title="Vercel removes 9,100 malicious AI skills stealing Windows credentials">BleepingComputer</a></span>.</li>
+<li>Add a sample and rule for PyPI release anomalies, such as a new version that adds install-time code to an AI SDK <span class="cites"><a href="https://thehackernews.com/2026/12/hackers-abuse-pymilvus-release-pipeline.html" title="Hackers Abuse PyMilvus Release Pipeline to Target Cloud and AI Developer Credentials">The Hacker News</a></span>.</li>
+<li>Add a configuration rule for development tools that enable remote access by default or bind to non-loopback addresses <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-158256" title="CVE-2026-158256: Tidewave for Rails 0.2.0 before 0.9.2 contains an insecure default configuration that sets allow remote access to true, causing valid client ip? to skip loopback checks on REMOTE ADDR...">CVE-2026-158256</a></span>.</li>
+<li>Add a rule for known default JWT secrets in MCP server projects, mapped to OWASP weak authentication <span class="cites"><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-102651" title="CVE-2026-102651: DelphiMVCFramework is an open-source framework for building RESTful services, JSON-RPC APIs, web applications and MCP servers with Delphi. In versions 3.5.0-silicon-rc4 and earlier, t...">CVE-2026-102651</a></span>.</li>
+</ul>
+<h2>Reading list</h2>
+<p>This week's full list of leads. Check the original sources before you act.</p>
+<p><strong>Independent</strong></p>
+<ul>
+<li><a href="https://simonwillison.net/2026/Dec/21/safehttpx-evaluation/">Fetching and streaming user-provided URLs with safehttpx</a> (2026-12-21, Simon Willison)</li>
+</ul>
+<p><strong>Research</strong></p>
+<ul>
+<li><a href="https://www.aikido.dev/blog/vercel-eve-rce-vulnerability">Unauthenticated remote code execution in self-hosted eve, Vercel’s AI agent framework</a> (2026-12-22, Aikido Security)</li>
+<li><a href="https://www.aikido.dev/blog/deception-technology-history-honeypots">Security by deception is back. Was it ever gone?</a> (2026-12-18, Aikido Security)</li>
+<li><a href="https://www.aikido.dev/blog/what-is-a-honeypot">What is a honeypot? How AI honeypots trap AI attackers</a> (2026-12-18, Aikido Security)</li>
+</ul>
+<p><strong>Advisory</strong></p>
+<ul>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-157949">CVE-2026-157949: The Model Context Protocol (MCP) server in Quarkus allows the server to request information...</a> (2026-12-23, NVD CVEs)</li>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-158256">CVE-2026-158256: Tidewave for Rails 0.2.0 before 0.9.2 contains an insecure default configuration that sets...</a> (2026-12-22, NVD CVEs)</li>
+<li><a href="https://nvd.nist.gov/vuln/detail/CVE-2026-102651">CVE-2026-102651: DelphiMVCFramework is an open-source framework for building RESTful services, JSON-RPC APIs...</a> (2026-12-22, NVD CVEs)</li>
+</ul>
+<p><strong>News</strong></p>
+<ul>
+<li><a href="https://www.bleepingcomputer.com/news/security/vercel-removes-9-100-malicious-ai-skills-stealing-windows-credentials/">Vercel removes 9,100 malicious AI skills stealing Windows credentials</a> (2026-12-22, BleepingComputer)</li>
+<li><a href="https://thehackernews.com/2026/12/hackers-abuse-pymilvus-release-pipeline.html">Hackers Abuse PyMilvus Release Pipeline to Target Cloud and AI Developer Credentials</a> (2026-12-22, The Hacker News)</li>
+<li><a href="https://thehackernews.com/2026/12/tophants-mopmonk-security-llm-lifts.html">Tophant's MopMonk Security LLM Lifts DeepSeek Score by 58% on ExploitGym</a> (2026-12-22, The Hacker News)</li>
+<li><a href="https://thehackernews.com/2026/12/microsoft-links-ivanti-credential-abuse.html">Microsoft Links Ivanti Credential Abuse to Suspected AI-Assisted Storm-3429 Campaign</a> (2026-12-22, The Hacker News)</li>
+<li><a href="https://www.bleepingcomputer.com/news/security/ai-powered-artex-attacks-target-us-chipmakers-federal-agencies/">AI-powered ARTEX attacks target US chipmakers, federal agencies</a> (2026-12-21, BleepingComputer)</li>
+<li><a href="https://www.darkreading.com/cybersecurity-operations/theresa-lanowitz-on-ai-driven-offensive-security-and-cyber-resilience">Theresa Lanowitz on AI-driven offensive security and cyber resilience</a> (2026-12-21, Dark Reading)</li>
+<li><a href="https://www.darkreading.com/cyberattacks-data-breaches/hackers-hit-2-polish-energy-companies-disruption">Hackers Hit 2 Polish Energy Companies, Cause Disruption</a> (2026-12-18, Dark Reading)</li>
+<li><a href="https://www.darkreading.com/data-privacy/privacy-hard-nist-update-framework-help">Privacy Is Hard. NIST Updates Framework to Make It Easier</a> (2026-12-16, Dark Reading)</li>
+</ul>
+<p><strong>Discovery</strong></p>
+<ul>
+<li><a href="https://news.google.com/rss/articles/CBMid0FVX3lxTE15dEhObElzY2NreVQ0Qm9kaE0tM1hyRXYwVzRuZVMzSjQzY25DT3dsSHFWQm1peFFmYzV6eV9DdmZLVmJiV3J1cHVsc1NEbHB6aHpMWlRwdl9zYlZNNU5HTVphRFgzU050MHU5RjR6MnFxdEJ6c0s4?oc=5">Two Words Could Have Compromised vLLM’s GPU Infrastructure</a> (2026-12-22, eSecurity Planet)</li>
+<li><a href="https://news.google.com/rss/articles/CBMiZ0FVX3lxTE5BZ0VfVEROd1RLR0w1TTIzZ3o0d3NqWlZHXzBmWnpqMER6R3U2NVVkLUIwYWhhdURRYlNtSVNaUFlkR2NHWlpodzV6RUE5MmhKOGFoRlprUWhTQjh5OFplZnhfUElwcXM?oc=5">Unauthenticated remote code execution in self-hosted eve, Vercel’s AI agent framework</a> (2026-12-22, Aikido Security)</li>
+<li><a href="https://news.google.com/rss/articles/CBMiwwFBVV95cUxQOVZpZzUyVk9RWURfRnh1eEJXX0w1emFPQ1o1UlF1bk45Y1lUT2wyWFNMdDNLRGlVOHAtX3JFZUI5a2p5MnpETE9ZOC02eGt1UEFLTEU4eENNd3p0Tkg5Y2x4dWdVOF9IUVZ6SHJRNVh2X25mZ1dxeDNta2liaG8yZ09SMDhtSVd2LU1Nd0xocDBpbVBuYzhkZjZ2eThJMEJaeV9TZ3JjQmhoRlhwVEo2TG5VemRlbHZudldaYzNjVlYxSnc?oc=5">Google DeepMind's built-in security agent significantly reduces prompt injection attacks</a> (2026-12-22, Seeking Alpha)</li>
+<li><a href="https://news.google.com/rss/articles/CBMilwFBVV95cUxOMVp6dEUwa3lvQjlCcU5YTmZRWVh4LVhBNkl4cFI0b1l2d1p1ZDYwRVZqTlBhN1dkUUJ0RHItWWdZbGh2X1hQTGE3OXpreDRzVlh6enEtMDBENmQyckRsa3hzS25KdG9pZUxKeDBCbVp2czhkZ043ejBEbWFPS3FNWUZLazQ3aVg3NnMxNzBIVGEzVDJuQnBj?oc=5">Google DeepMind Cuts AI Prompt Attacks by 3x With New Agent</a> (2026-12-22, The Tech Buzz)</li>
+<li><a href="https://news.google.com/rss/articles/CBMie0FVX3lxTE5HR092YmxuckNPX2ZseExNbUtuckt3MVA2bFB5Nktydnl3SzRXdEpZOXc0YkxjWE9QdlliYUpaaHNrREQycUw5X2Z4Y05EV1h1bFVrVDBVMjJ0Rl8yOEpDRTdBTTNpR0hRdEpSQVd1UXRfZ2Q4U0piUW9uUQ?oc=5">CyberPlayground Introduces Benchmark for AI Vulnerability Discovery</a> (2026-12-22, Blockchain News)</li>
+<li><a href="https://news.google.com/rss/articles/CBMilwFBVV95cUxQZG1KMVNVcE15d0tJd2ZZQkxQMXZqTzg5LTlKMkc3RnA0djNSZEsyNndfam56SnpNaHQ0SzNSX1V6M0VjZHJsZ3J4ZjJjYzc1YkVyc09iaFF5VU5OaUlSNDhJbFpkbTlBTVRqa2d3bEpKV2tUd2lMSU45cWJmTXhQRllHT001THVTNmg3b2hDRHVKSXdTcHo4?oc=5">CyberPlayground: Top AI security agent finds 61.7% of repo vulnerabilities</a> (2026-12-22, MLQ.ai)</li>
+<li><a href="https://news.google.com/rss/articles/CBMijwFBVV95cUxNVXFUWkRIdFB1U0VCTXZDTGt3Wk1yUVhyLXBSUEhKOGJEVlJiazlOUkVrM0RDLWZMUHdXcUxCSFgzNnVWS25SbnQ1Q2EwUTFtWTFmb0d1TTZhUXBKaGVvUkJ4bG9WdGJnMVpEV2pJWXUzVDVFSExIREtSQWdiQXdKRmpqd1pnSXZhU1NYdUZBWdIBnwFBVV95cUxNWWpEa0tBNFhVNFF6RXhPcURmeV9ONFVVTHZsZ1JtajRRNjJYSXducEZBSURlLWh1azF5RnBsNmxneEt0U0IxRy0zNVdEbnJqUTYwLWtDV2UxSEhzODlYQXhrZjJMT3RCNG11cE1veC1qRE9kR3ZPWnpXTmRnalc3QVllWXNrMmxhMEhnVmVrRUdERzh1TkVYZHJqX3R1MVU?oc=5">LiteLLM Proxy Vulnerabilities Put AI Credentials at Risk</a> (2026-12-21, Sonatype)</li>
+<li><a href="https://news.google.com/rss/articles/CBMiowFBVV95cUxPZlJ0NlJpWTRzS2d5SUoxYW9YLVBVT0ZKdl9KZkZTelpZWGNERVdqRENOQW9IYUJPZzF3THdSZlBzQ0pMaGsxRDFqV1ExejlOQ2l1YTlrb05RY01nRmJjTS1kVEdoWVkxeWx5ZTJwcWtJXzJCQnZWUm5US004bC11bEg1V1E5UmFPVHRKY3VpRzI2bTFCTUkwMGVHSHpUR3RmNW5R?oc=5">Fender agents.md prompt injection claim: what changed on 17 December</a> (2026-12-21, OrcaRouter)</li>
+<li><a href="https://news.google.com/rss/articles/CBMiS0FVX3lxTFBXazBVMUhTNjU2QzNoZzBWbXBqOWNkaDRNSjdXNERlUnFpMUo3YkxwOVZycG1JYW81N1lqc2xiZ3duZ2dFQ1ViaTRzSQ?oc=5">AI Agent Marketplace Opens, but ‘Tool Poisoning’ Suspected in 5.5% of Sampled Public MCP Servers</a> (2026-12-21, 매일경제)</li>
+</ul>
+<hr />
+<p><strong>END OF TRANSMISSION //</strong> Verify the signal. Defend the perimeter.</p>
+
+  </article>
+  <footer>
+    <p class="label">AgentLens</p>
+    <p class="label">Agent Security Weekly <span aria-hidden="true">//</span> 2026-12-23</p>
+  </footer>
+</main>
+</body>
+</html>

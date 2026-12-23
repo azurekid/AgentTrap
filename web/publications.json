@@ -29,6 +29,12 @@
       "title": "Agents exploit flaws and worms hit configs",
       "date": "2026-12-16",
       "summary": "A Shai-Hulud worm variant now targets AI coding agent configuration files in more than 400 repositories. A suspected AI agent exploited a critical Citrix NetScaler flaw and stole configs in six hours. Three MCP server advisories show weak input checks in Atlassian and Okta tools."
+    },
+    {
+      "issue": 37,
+      "title": "Poisoned skills and weak defaults hit agents",
+      "date": "2026-12-23",
+      "summary": "Vercel removed about 9,100 malicious agent skills that tried to steal Windows credentials. Unauthenticated remote code execution (RCE) was reported in self-hosted eve, Vercel's agent framework. Three advisories show MCP and agent tools shipping with weak defaults and weak request checks."
     }
   ],
   "news": [
